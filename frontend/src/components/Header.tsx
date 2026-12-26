@@ -4,9 +4,10 @@ interface HeaderProps {
   state: SystemState;
   apiOnline: boolean;
   version: string | null;
+  synthetic: boolean;
 }
 
-export function Header({ state, apiOnline, version }: HeaderProps) {
+export function Header({ state, apiOnline, version, synthetic }: HeaderProps) {
   return (
     <header className="topbar">
       <div className="brand">
@@ -19,6 +20,7 @@ export function Header({ state, apiOnline, version }: HeaderProps) {
         <span className={`badge ${apiOnline ? "badge-ok" : "badge-demo"}`}>
           {apiOnline ? "API ONLINE" : "DEMO DATA — API OFFLINE"}
         </span>
+        {synthetic ? <span className="badge badge-demo">SYNTHETIC DATA</span> : null}
         <span className="stat">State <strong>{state.system_state}</strong></span>
         <span className="stat">
           Kill switch{" "}
