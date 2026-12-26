@@ -5,8 +5,8 @@ Dark institutional terminal for IWM$ (paper only). React + TypeScript + Vite.
 ## Prerequisites
 
 - Node.js 20+ (developed on Node 24) and npm
-- IWM$ backend running locally for live paper data (optional — the UI
-  falls back to clearly labelled DEMO data when the API is unreachable)
+- IWM$ backend running locally (optional — the UI falls back to
+  clearly labelled DEMO data when the API is unreachable)
 
 ## Setup
 
@@ -35,8 +35,12 @@ cd frontend
 npm run dev            # http://127.0.0.1:5173
 ```
 
-The header shows PAPER MODE / LIVE DISABLED at all times. Panels that
-are not yet wired to real endpoints are labelled DEMO.
+The header shows PAPER MODE / LIVE DISABLED at all times. With the
+backend up, regime/chart/opportunities/backtest/journal panels show
+real engine output from `POST /research/run`, computed on a
+deterministic synthetic dataset and badged SYNTHETIC DATA — that is
+pipeline validation, not market data. DEMO appears only as the
+offline fallback.
 
 ## Verify
 
@@ -51,5 +55,14 @@ npm run preview        # serve the production build locally
 ## Panels
 
 Market regime, paper portfolio, data health (provider status, never
-secrets), opportunities (TRADE/WATCH/SKIP with score, confidence,
+secrets), synthetic price chart (candlesticks + EMA9/21, symbol
+selector), opportunities (TRADE/WATCH/SKIP with score, confidence,
 expected R, reasons), backtest summary, and decision journal.
+
+## Replacing synthetic data with Upstox later
+
+The synthetic generator (`src/iwm/sample_data.py`) is a stand-in with
+the same candle contract as provider data. Once Upstox credentials
+and entitlements are configured in the backend `.env`, point the
+research run at provider candles and drop the SYNTHETIC badge; no
+panel or engine changes should be needed.

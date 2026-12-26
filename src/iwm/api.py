@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -21,7 +21,9 @@ from iwm.data.replay import ReplayProvider
 from iwm.domain import Instrument, OrderProposal, Quote, Side, utcnow
 from iwm.opportunity import PortfolioContext, evaluate_universe
 from iwm.paper import PaperEngine
+from iwm.research import run_synthetic_research
 from iwm.risk import estimate_cost_per_unit_paise, size_position
+from iwm.sample_data import DEFAULT_DAYS, DEFAULT_SEED, generate_sample_dataset
 
 settings = Settings.from_env()
 engine = PaperEngine(settings=settings)
@@ -222,3 +224,43 @@ def backtest_run(req: BacktestRequest) -> dict[str, object]:
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"mode": "research", "live_enabled": False, "result": result.model_dump(mode="json")}
+
+
+# --- Phase 5: synthetic research pipeline (labelled, not market data) ---
+
+
+@app.get("/research/sample")
+def research_sample(
+    seed: int = Query(default=DEFAULT_SEED, ge=0, le=2**31 - 1),
+    days: int = Query(default=DEFAULT_DAYS, ge=40, le=500),
+    limit: int = Query(default=120, ge=1, le=500),
+) -> dict[str, object]:
+    """Deterministic synthetic candles (metadata + bounded tail per symbol)."""
+    dataset = generate_sample_dataset(seed=seed, days=days)
+    return {
+        "synthetic": True,
+        "label": dataset.metadata.label,
+        "live_enabled": False,
+        "metadata": dataset.metadata.model_dump(mode="json"),
+        "candles_by_symbol": {
+            symbol: [c.model_dump(mode="json") for c in candles[-limit:]]
+            for symbol, candles in dataset.candles_by_symbol.items()
+        },
+    }
+
+
+class ResearchRunRequest(BaseModel):
+    seed: int = Field(default=DEFAULT_SEED, ge=0, le=2**31 - 1)
+    days: int = Field(default=DEFAULT_DAYS, ge=40, le=500)
+    strategy_id: str = "momentum-breakout-v1"
+
+
+@app.post("/research/run")
+def research_run(req: ResearchRunRequest) -> dict[str, object]:
+    """Run regime+scanners+opportunity+backtest+journal on synthetic data."""
+    try:
+        return run_synthetic_research(
+            seed=req.seed, days=req.days, strategy_id=req.strategy_id, settings=settings
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc

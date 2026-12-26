@@ -8,7 +8,13 @@ cannot accidentally trade when it is not safe.
 (27 Dec 2026). Foundation core, Phase 2 data layer, and Phase 3 intelligence
 layer (scanners, opportunity engine, backtester, journal) merged.
 Phase 4 terminal UI (React + TypeScript, dark institutional theme)
-added under `frontend/` — see [frontend/README.md](frontend/README.md). **Paper only** — no broker connection, no live trading, and
+added under `frontend/` — see [frontend/README.md](frontend/README.md).
+Phase 5 wires the terminal to real engine output computed on a
+deterministic **synthetic** dataset (`GET /research/sample`,
+`POST /research/run`), clearly labelled SYNTHETIC — pipeline
+validation only, not market data or evidence of edge. When Upstox
+credentials/entitlements are configured, the same engines consume
+provider candles instead of `src/iwm/sample_data.py`. **Paper only** — no broker connection, no live trading, and
 the live adapter is technically disabled in code.
 
 ## Prerequisites

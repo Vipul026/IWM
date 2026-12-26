@@ -1,11 +1,10 @@
 import type { BacktestSummary, DataHealth, Opportunity, Regime, SystemState } from "../api";
-import type { JournalEntry } from "../lib/demo";
-import { decisionClass, formatPct, formatR, formatScore } from "../lib/format";
+import { decisionClass, formatPaise, formatPct, formatR, formatScore } from "../lib/format";
 import { Panel } from "./Panel";
 
-export function RegimePanel({ regime, demo }: { regime: Regime; demo: boolean }) {
+export function RegimePanel({ regime, badge }: { regime: Regime; badge?: string }) {
   return (
-    <Panel title="Market Regime" badge={demo ? "DEMO" : undefined}>
+    <Panel title="Market Regime" badge={badge}>
       <div className="regime-name">{regime.regime.replaceAll("_", " ")}</div>
       <dl className="kv">
         <div><dt>Confidence</dt><dd className="num">{formatPct(regime.confidence * 100, 0)}</dd></div>
@@ -19,9 +18,9 @@ export function RegimePanel({ regime, demo }: { regime: Regime; demo: boolean })
   );
 }
 
-export function OpportunityPanel({ rows, demo }: { rows: Opportunity[]; demo: boolean }) {
+export function OpportunityPanel({ rows, badge }: { rows: Opportunity[]; badge?: string }) {
   return (
-    <Panel title="Opportunities — TRADE / WATCH / SKIP" badge={demo ? "DEMO" : undefined} className="panel-wide">
+    <Panel title="Opportunities — TRADE / WATCH / SKIP" badge={badge} className="panel-wide">
       <div className="table-wrap">
         <table>
           <thead>
@@ -53,9 +52,9 @@ export function OpportunityPanel({ rows, demo }: { rows: Opportunity[]; demo: bo
   );
 }
 
-export function PortfolioPanel({ state, demo }: { state: SystemState; demo: boolean }) {
+export function PortfolioPanel({ state, badge }: { state: SystemState; badge?: string }) {
   return (
-    <Panel title="Paper Portfolio" badge={demo ? "DEMO" : undefined}>
+    <Panel title="Paper Portfolio" badge={badge}>
       <dl className="kv">
         <div><dt>Open positions</dt><dd className="num">{state.open_positions}</dd></div>
         <div><dt>Mode</dt><dd>PAPER</dd></div>
@@ -66,9 +65,9 @@ export function PortfolioPanel({ state, demo }: { state: SystemState; demo: bool
   );
 }
 
-export function DataHealthPanel({ health, demo }: { health: DataHealth; demo: boolean }) {
+export function DataHealthPanel({ health, badge }: { health: DataHealth; badge?: string }) {
   return (
-    <Panel title="Data Health" badge={demo ? "DEMO" : undefined}>
+    <Panel title="Data Health" badge={badge}>
       <ul className="provider-list">
         {health.providers.map((provider) => (
           <li key={provider.name}>
@@ -84,10 +83,10 @@ export function DataHealthPanel({ health, demo }: { health: DataHealth; demo: bo
   );
 }
 
-export function BacktestPanel({ summary, demo }: { summary: BacktestSummary; demo: boolean }) {
+export function BacktestPanel({ summary, badge }: { summary: BacktestSummary; badge?: string }) {
   const m = summary.metrics;
   return (
-    <Panel title="Backtest Summary" badge={demo ? "DEMO" : undefined}>
+    <Panel title="Backtest Summary" badge={badge}>
       <dl className="kv">
         <div><dt>Strategy</dt><dd>{summary.strategy_id}</dd></div>
         <div><dt>Trades</dt><dd className="num">{m.trades ?? 0}</dd></div>
@@ -96,15 +95,25 @@ export function BacktestPanel({ summary, demo }: { summary: BacktestSummary; dem
         <div><dt>Profit factor</dt><dd className="num">{(m.profit_factor ?? 0).toFixed(2)}</dd></div>
         <div><dt>Max drawdown</dt><dd className="num">{formatPct(m.max_drawdown_pct)}</dd></div>
         <div><dt>Skipped</dt><dd className="num">{summary.skipped_opportunities}</dd></div>
+        <div><dt>Net PnL</dt><dd className="num">{formatPaise(m.net_pnl_paise)}</dd></div>
+        <div><dt>Return</dt><dd className="num">{formatPct(m.return_pct, 2)}</dd></div>
+        <div><dt>Validation</dt><dd>{summary.validation.profile_passed ? "PASSED" : "NOT PASSED"}</dd></div>
       </dl>
-      <p className="note">Baseline strategies are unproven until out-of-sample and paper evidence says otherwise.</p>
+      <p className="note">Baseline strategies are unproven until out-of-sample and paper evidence says otherwise. Synthetic backtest results are pipeline checks, not market evidence.</p>
     </Panel>
   );
 }
 
-export function JournalPanel({ entries, demo }: { entries: JournalEntry[]; demo: boolean }) {
+export interface JournalDisplayEntry {
+  time: string;
+  symbol: string;
+  decision: string;
+  note: string;
+}
+
+export function JournalPanel({ entries, badge }: { entries: JournalDisplayEntry[]; badge?: string }) {
   return (
-    <Panel title="Decision Journal" badge={demo ? "DEMO" : undefined}>
+    <Panel title="Decision Journal" badge={badge}>
       <ul className="journal-list">
         {entries.map((entry, index) => (
           <li key={`${entry.symbol}-${index}`}>
