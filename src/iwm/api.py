@@ -7,16 +7,18 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, Field
 
 from iwm import __version__
+from iwm.backtest import BacktestConfig, run_backtest
 from iwm.config import Settings
 from iwm.data.models import AggregatedCandle
 from iwm.data.provider import default_providers
 from iwm.data.regime import classify_regime
 from iwm.data.replay import ReplayProvider
 from iwm.domain import Instrument, OrderProposal, Quote, Side, utcnow
+from iwm.opportunity import PortfolioContext, evaluate_universe
 from iwm.paper import PaperEngine
 from iwm.risk import estimate_cost_per_unit_paise, size_position
 
@@ -142,3 +144,72 @@ def data_regime(req: RegimeRequest) -> dict[str, object]:
         "reasons": result.reasons,
         "feature_version": result.feature_version,
     }
+
+
+# --- Phase 3: opportunity evaluation + backtest (research/paper only) ---
+
+
+class OpportunityRequest(BaseModel):
+    candles_by_symbol: dict[str, list[AggregatedCandle]] = Field(max_length=50)
+    regime_candles: list[AggregatedCandle] | None = Field(default=None, max_length=5000)
+    scanner_ids: list[str] | None = Field(default=None, max_length=10)
+    open_positions: int = Field(default=0, ge=0, le=100)
+    aggregate_risk_pct: float = Field(default=0.0, ge=0.0, le=100.0)
+    daily_loss_pct: float = Field(default=0.0, ge=0.0, le=100.0)
+    unknown_exposure: bool = False
+
+
+@app.post("/opportunities/evaluate")
+def opportunities_evaluate(req: OpportunityRequest) -> dict[str, object]:
+    total = sum(len(v) for v in req.candles_by_symbol.values())
+    if total > 20000:
+        raise HTTPException(status_code=422, detail="too many candles (max 20000)")
+    context = PortfolioContext(
+        equity_paise=settings.paper_capital_paise,
+        open_positions=req.open_positions,
+        aggregate_risk_pct=req.aggregate_risk_pct,
+        daily_loss_pct=req.daily_loss_pct,
+        unknown_exposure=req.unknown_exposure,
+    )
+    try:
+        decisions = evaluate_universe(
+            req.candles_by_symbol,
+            context=context,
+            regime_candles=req.regime_candles,
+            scanner_ids=req.scanner_ids,
+            settings=settings,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {
+        "mode": "paper",
+        "live_enabled": False,
+        "decisions": [d.model_dump(mode="json") for d in decisions],
+    }
+
+
+class BacktestRequest(BaseModel):
+    candles_by_symbol: dict[str, list[AggregatedCandle]] = Field(max_length=50)
+    strategy_id: str = "momentum-breakout-v1"
+    initial_capital_paise: int = Field(default=50_000_000, gt=0)
+    max_open_positions: int = Field(default=5, ge=1, le=50)
+
+
+@app.post("/backtest/run")
+def backtest_run(req: BacktestRequest) -> dict[str, object]:
+    total = sum(len(v) for v in req.candles_by_symbol.values())
+    if total > 50000:
+        raise HTTPException(status_code=422, detail="too many candles (max 50000)")
+    try:
+        result = run_backtest(
+            req.candles_by_symbol,
+            strategy_id=req.strategy_id,
+            settings=settings,
+            config=BacktestConfig(
+                initial_capital_paise=req.initial_capital_paise,
+                max_open_positions=req.max_open_positions,
+            ),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"mode": "research", "live_enabled": False, "result": result.model_dump(mode="json")}
