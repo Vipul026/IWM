@@ -1,0 +1,29 @@
+# Local-only infrastructure for IWM$ (paper/research). No live profile.
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    # Secrets come from the local .env file only (never committed).
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-iwm}
+      POSTGRES_USER: ${POSTGRES_USER:-iwm}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - iwm-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-iwm}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - iwm-redis:/data
+volumes:
+  iwm-db:
+  iwm-redis:
