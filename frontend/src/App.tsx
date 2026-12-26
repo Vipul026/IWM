@@ -1,30 +1,44 @@
 import { useEffect, useState } from "react";
 import {
+  fetchAlerts,
   fetchDataHealth,
   fetchHealth,
+  fetchPaperPortfolio,
   fetchResearchRun,
+  fetchSession,
+  fetchSystemHealth,
   fetchSystemState,
+  type AlertsResponse,
   type DataHealth,
+  type PaperPortfolio,
   type ResearchRun,
+  type SessionStatus,
+  type SystemHealth,
   type SystemState,
 } from "./api";
 import { ChartPanel } from "./components/ChartPanel";
 import { Header } from "./components/Header";
 import {
+  AlertsPanel,
   BacktestPanel,
   DataHealthPanel,
   JournalPanel,
   OpportunityPanel,
+  OpsPanel,
   PortfolioPanel,
   RegimePanel,
   type JournalDisplayEntry,
 } from "./components/Panels";
 import {
+  demoAlerts,
   demoBacktest,
   demoDataHealth,
   demoJournal,
   demoOpportunities,
+  demoPortfolio,
   demoRegime,
+  demoSession,
+  demoSystemHealth,
   demoSystemState,
 } from "./lib/demo";
 
@@ -46,26 +60,42 @@ export default function App() {
   const [state, setState] = useState<SystemState>(demoSystemState);
   const [dataHealth, setDataHealth] = useState<DataHealth>(demoDataHealth);
   const [research, setResearch] = useState<ResearchRun | null>(null);
+  const [session, setSession] = useState<SessionStatus>(demoSession);
+  const [systemHealth, setSystemHealth] = useState<SystemHealth>(demoSystemHealth);
+  const [alerts, setAlerts] = useState<AlertsResponse>(demoAlerts);
+  const [portfolio, setPortfolio] = useState<PaperPortfolio>(demoPortfolio);
   const [symbol, setSymbol] = useState("RELIANCE");
 
   useEffect(() => {
     const controller = new AbortController();
     async function load() {
-      try {
-        const [health, systemState, healthData, run] = await Promise.all([
+      // allSettled: ops/portfolio panels stay live even if the
+      // synthetic research run fails, and vice versa.
+      const [health, systemState, healthData, run, sessionStatus, opsHealth, alertList, paper] =
+        await Promise.allSettled([
           fetchHealth(controller.signal),
           fetchSystemState(controller.signal),
           fetchDataHealth(controller.signal),
           fetchResearchRun(controller.signal),
+          fetchSession(controller.signal),
+          fetchSystemHealth(controller.signal),
+          fetchAlerts(controller.signal),
+          fetchPaperPortfolio(controller.signal),
         ]);
-        setVersion(health.version);
-        setState(systemState);
-        setDataHealth(healthData);
-        setResearch(run);
+      if (controller.signal.aborted) return;
+      if (health.status === "fulfilled") {
+        setVersion(health.value.version);
         setApiOnline(true);
-      } catch {
-        if (!controller.signal.aborted) setApiOnline(false);
+      } else {
+        setApiOnline(false);
       }
+      if (systemState.status === "fulfilled") setState(systemState.value);
+      if (healthData.status === "fulfilled") setDataHealth(healthData.value);
+      if (run.status === "fulfilled") setResearch(run.value);
+      if (sessionStatus.status === "fulfilled") setSession(sessionStatus.value);
+      if (opsHealth.status === "fulfilled") setSystemHealth(opsHealth.value);
+      if (alertList.status === "fulfilled") setAlerts(alertList.value);
+      if (paper.status === "fulfilled") setPortfolio(paper.value);
     }
     void load();
     const timer = window.setInterval(() => void load(), 15000);
@@ -84,8 +114,10 @@ export default function App() {
       <Header state={state} apiOnline={apiOnline} version={version} synthetic={synthetic} />
       <main className="grid">
         <RegimePanel regime={research?.regime ?? demoRegime} badge={badge} />
-        <PortfolioPanel state={state} badge={apiOnline ? undefined : "DEMO"} />
+        <OpsPanel session={session} health={systemHealth} badge={apiOnline ? undefined : "DEMO"} />
         <DataHealthPanel health={dataHealth} badge={apiOnline ? undefined : "DEMO"} />
+        <PortfolioPanel portfolio={portfolio} badge={apiOnline ? undefined : "DEMO"} />
+        <AlertsPanel alerts={alerts} badge={apiOnline ? undefined : "DEMO"} />
         <ChartPanel
           candlesBySymbol={research?.candles_by_symbol ?? {}}
           symbols={symbols}

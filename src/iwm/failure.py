@@ -110,6 +110,35 @@ class FailureMachine:
         else:
             self.transition(SystemState.TRADING_HALTED, reason=reason or "reconciliation failed")
 
+    def restore(
+        self,
+        state: SystemState,
+        *,
+        critical: bool = False,
+        audit: list[TransitionRecord] | None = None,
+    ) -> None:
+        """Restore persisted state verbatim (durable restart path)."""
+        self.state = state
+        self.critical = critical
+        self.audit = list(audit or [])
+
+    def enter_restart_recovery(self, reason: str = "process restart") -> TransitionRecord:
+        """Any restart with prior state enters Recovery (fail-safe).
+
+        Bypasses the normal transition table deliberately: even a
+        previously-Normal system must re-verify persisted positions
+        through Reconciliation before new entries are allowed.
+        """
+        record = TransitionRecord(
+            from_state=self.state,
+            to_state=SystemState.RECOVERY,
+            reason=f"restart: {reason}; reconciliation required before entries",
+            actor="system",
+        )
+        self.state = SystemState.RECOVERY
+        self.audit.append(record)
+        return record
+
     def sync_guardian(self, guardian_state: GuardianState) -> None:
         """Mirror failure state into Guardian flags (halt blocks proposals)."""
         guardian_state.system_state = self.state

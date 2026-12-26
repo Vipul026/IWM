@@ -20,7 +20,7 @@ from iwm.data.provider import default_providers
 from iwm.data.regime import classify_regime
 from iwm.data.replay import ReplayProvider
 from iwm.domain import Instrument, OrderProposal, Quote, Side, SystemState, utcnow
-from iwm.failure import FailureMachine
+from iwm.failure import InvalidTransition
 from iwm.observability import (
     ComponentHealth,
     HealthStatus,
@@ -30,17 +30,21 @@ from iwm.observability import (
     log_event,
 )
 from iwm.opportunity import PortfolioContext, evaluate_universe
-from iwm.paper import PaperEngine
 from iwm.research import run_synthetic_research
 from iwm.risk import estimate_cost_per_unit_paise, size_position
+from iwm.runtime import DurablePaperRuntime
 from iwm.sample_data import DEFAULT_DAYS, DEFAULT_SEED, generate_sample_dataset
 from iwm.session import SessionManager, SessionState
 
 settings = Settings.from_env()
-engine = PaperEngine(settings=settings)
-# Phase 6 operations: session/failure gates, alerts, metrics (paper only).
+# Phase 7: durable paper state (SQLite, IWM_STATE_PATH). Restart with
+# prior state enters Recovery and blocks entries until reconciliation;
+# corrupt state halts fail-closed. See docs/OPERATIONS.md.
+runtime = DurablePaperRuntime(settings=settings)
+engine = runtime.engine
+failure_machine = runtime.failure_machine
+# Phase 6 operations: session gate, alerts, metrics (paper only).
 session_manager = SessionManager()
-failure_machine = FailureMachine()
 alert_dispatcher = AlertDispatcher()
 metrics = Metrics()
 logger = get_logger("iwm.api")
@@ -68,6 +72,9 @@ def system_state() -> dict[str, object]:
         "live_enabled": False,
         "open_positions": len(engine.positions),
         "risk_policy_version": settings.risk_policy_version,
+        "failure_state": failure_machine.state.value,
+        "requires_reconciliation": runtime.requires_reconciliation,
+        "durable_state": runtime.portfolio()["durable_state"],
     }
 
 
@@ -107,6 +114,20 @@ def system_health() -> dict[str, object]:
                 detail=f"{session.state.value}: {session.reason}",
             ),
             ComponentHealth(
+                name="paper_state",
+                status=HealthStatus.HALTED
+                if runtime.corrupt
+                else HealthStatus.DEGRADED
+                if runtime.requires_reconciliation
+                else HealthStatus.OK,
+                detail=runtime.corrupt_detail
+                or (
+                    "restored; reconciliation required before entries"
+                    if runtime.requires_reconciliation
+                    else "durable paper state ok"
+                ),
+            ),
+            ComponentHealth(
                 name="failure",
                 status=failure_status,
                 detail=failure_machine.state.value,
@@ -117,7 +138,10 @@ def system_health() -> dict[str, object]:
         **health.model_dump(mode="json"),
         "session": session.model_dump(mode="json"),
         "failure_state": failure_machine.state.value,
+        "requires_reconciliation": runtime.requires_reconciliation,
+        "failure_audit": [record.model_dump(mode="json") for record in failure_machine.audit[-10:]],
         "kill_switch_engaged": engine.guardian_state.kill_switch_engaged,
+        "durable_state": runtime.portfolio()["durable_state"],
         "alerts_external_configured": alert_dispatcher.external_configured,
         "metrics": metrics.snapshot(),
     }
@@ -160,6 +184,8 @@ def paper_proposal(req: PaperProposalRequest) -> dict[str, object]:
         gate_reasons.append(f"FAILURE_STATE_{failure_machine.state.value}")
     if engine.guardian_state.kill_switch_engaged:
         gate_reasons.append("KILL_SWITCH_ENGAGED")
+    if runtime.corrupt:
+        gate_reasons.append("PAPER_STATE_CORRUPT")
     if gate_reasons:
         metrics.increment("paper_proposals_gate_rejected_total")
         log_event(logger, 30, "paper proposal gate-rejected", reasons=gate_reasons)
@@ -218,16 +244,80 @@ def paper_proposal(req: PaperProposalRequest) -> dict[str, object]:
         provider_validated=True,
         ts=now,
     )
-    decision, fill = engine.submit(proposal, quote)
+    decision, fill = runtime.submit(proposal, quote)
     return {
         "decision": decision.decision,
         "reasons": list(decision.reasons),
         "quantity": sizing.quantity,
         "planned_loss_paise": sizing.planned_loss_paise,
-        "fill": fill.__dict__ if fill else None,
+        "fill": (
+            {**fill.__dict__, "side": fill.side.value, "ts": fill.ts.isoformat()} if fill else None
+        ),
         "guardian_version": decision.guardian_version,
         "decision_hash": decision.decision_hash,
     }
+
+
+@app.get("/paper/portfolio")
+def paper_portfolio() -> dict[str, object]:
+    """Durable paper portfolio: positions, orders, PnL (marks optional)."""
+    return runtime.portfolio()
+
+
+class PortfolioMarksRequest(BaseModel):
+    marks_paise: dict[str, int] = Field(default_factory=dict, max_length=100)
+
+
+@app.post("/paper/portfolio/marks")
+def paper_portfolio_marks(req: PortfolioMarksRequest) -> dict[str, object]:
+    """Portfolio valued at caller-supplied marks; missing mark = unknown PnL."""
+    if any(mark <= 0 for mark in req.marks_paise.values()):
+        raise HTTPException(status_code=422, detail="marks must be positive paise")
+    return runtime.portfolio(req.marks_paise)
+
+
+class ReconcileRequest(BaseModel):
+    reconciled: bool
+    actor: str = Field(default="operator", min_length=1, max_length=100)
+    reason: str = Field(default="", max_length=500)
+
+
+@app.post("/system/reconcile")
+def system_reconcile(req: ReconcileRequest) -> dict[str, object]:
+    """Complete Recovery → Reconciliation → Normal/Halted (operator attested)."""
+    try:
+        result = runtime.reconcile(reconciled=req.reconciled, actor=req.actor, reason=req.reason)
+    except InvalidTransition as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    alert_dispatcher.dispatch(
+        Severity.INFO if result["reconciled"] else Severity.WARNING,
+        "Paper reconciliation " + ("passed" if result["reconciled"] else "failed"),
+        str(result["detail"]),
+        source="api",
+    )
+    return {**result, "live_enabled": False}
+
+
+class KillSwitchRequest(BaseModel):
+    engaged: bool
+    reconciled: bool = False
+
+
+@app.post("/system/kill-switch")
+def system_kill_switch(req: KillSwitchRequest) -> dict[str, object]:
+    """Stop only: blocks new entries; never cancels or liquidates (§7.7)."""
+    if req.engaged:
+        runtime.engage_kill_switch()
+        alert_dispatcher.dispatch(
+            Severity.WARNING, "Kill switch engaged", "new paper entries blocked", source="api"
+        )
+        return {"kill_switch_engaged": True, "live_enabled": False}
+    if not runtime.disengage_kill_switch(reconciled=req.reconciled):
+        raise HTTPException(
+            status_code=409,
+            detail="disengaging requires reconciled=true and NORMAL failure state",
+        )
+    return {"kill_switch_engaged": False, "live_enabled": False}
 
 
 @app.get("/data/health")

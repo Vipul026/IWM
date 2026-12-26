@@ -44,6 +44,7 @@ def backup_dir_from_env() -> Path:
 
 def default_sources() -> list[Path]:
     return [
+        Path(os.environ.get("IWM_STATE_PATH", "").strip() or "data/paper-state.db"),
         Path(os.environ.get("IWM_SQLITE_PATH", "data/iwm.db")),
         Path(os.environ.get("IWM_JOURNAL_PATH", "data/journal.db")),
     ]
