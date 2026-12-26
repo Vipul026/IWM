@@ -38,6 +38,7 @@ protecting capital.
 ## 2. V1 review: preserved, corrected, resolved
 
 ### Preserved from V1
+
 - Private-only product; no public SaaS, subscriptions or data redistribution.
 - All trade types designed together: equity intraday/swing/positional/
   investing, indices, futures, options, ETFs; MCX/currency architecturally
@@ -51,6 +52,7 @@ protecting capital.
   happening, where opportunities are, and what the risk is.
 
 ### Contradictions and gaps in V1, resolved in V2
+
 1. **Approval status:** V1 said both "approved" and "build on go-ahead",
    while defaults were still proposed. V2 status is unambiguous: draft for
    review; nothing is built until Ashish approves V2 and a phase.
@@ -95,6 +97,7 @@ protecting capital.
 ## 4. Decision taxonomy
 
 ### Confirmed decisions
+
 - Private, personal, local-first, self-hosted wherever practical.
 - Market-intelligence framing (Section 1); phased development.
 - Provider-agnostic data layer; Upstox initial primary, Angel One backup,
@@ -106,6 +109,7 @@ protecting capital.
   parameters for paper trading, subject to empirical review.
 
 ### Proposed decisions (need Ashish's approval)
+
 - Breach behaviour details (Section 10.3). The 3% aggregate open-risk
   cap and 40% sector/correlation limit are specified precisely in
   Section 10.3 per Amendment 2.
@@ -115,6 +119,7 @@ protecting capital.
   colours (Section 14).
 
 ### Unresolved decisions (deliberately open)
+
 - Technology stack, languages, frameworks, databases, charting library.
 - Local hardware target and whether any service later moves to a private
   server.
@@ -130,6 +135,7 @@ Phase 1 by comparing options on local performance, reliability,
 maintainability, cost and hardware needs.
 
 ### 5.1 Deployment principles
+
 - Complete platform runs locally on Ashish's machine or private server.
 - Containerised deployment (Docker/Compose-style) is an option, not a
   commitment; equivalent isolation is acceptable.
@@ -144,6 +150,7 @@ maintainability, cost and hardware needs.
   Kubernetes, no multi-region, no public load balancing by default.
 
 ### 5.2 Service boundaries (functional, not technological)
+
 1. **Provider Adapters** — one per data/broker provider behind a common
    interface; translate provider formats, enforce rate limits, report
    entitlement and feed health.
@@ -215,6 +222,7 @@ a paper order can never reach a broker and a live order can never be
 silently simulated.
 
 Data-flow rules:
+
 - Raw data is immutable once stored; corrections create new versions.
 - Every derived value can be traced to raw inputs via lineage.
 - Intelligence reads only quality-passed, point-in-time-correct data.
@@ -226,6 +234,7 @@ Data-flow rules:
   them, though reconciliation should detect and journal them in live mode.
 
 ### 5.4 Resource and reliability requirements (to size in Phase 1)
+
 - Market-hours ingestion without tick loss for subscribed instruments;
   graceful degradation (reduced subscription set) rather than failure.
 - UI responsive during scanning/backtesting; heavy jobs isolated from
@@ -237,6 +246,7 @@ Data-flow rules:
 ## 6. Data architecture and integrity
 
 ### 6.1 Components
+
 - **Raw Data Vault:** provider payloads stored as received, with provider,
   instrument, exchange timestamp, receipt timestamp and ingestion batch.
 - **Normalisation Engine:** common instrument identity, timezone (IST),
@@ -262,6 +272,7 @@ Data-flow rules:
   restrictions with retention/deletion rules enforced by the platform.
 
 ### 6.2 Integrity rules
+
 - Source and timestamp retained wherever possible.
 - Missing/unavailable data is explicit (null + reason), never silently 0.
 - Lookahead bias prevented by point-in-time features and event timestamps
@@ -275,7 +286,9 @@ Data-flow rules:
   because free feeds do not supply historical chains.
 
 ### 6.3 Provider health and failover policy (Amendment 4)
+
 A configured backup provider is not automatically a trusted backup.
+
 - Continuous health checks per provider: connection state, heartbeat,
   tick staleness, timestamp consistency (exchange vs receipt vs local
   clock), sequence gaps and price divergence vs other sources.
@@ -299,6 +312,7 @@ A configured backup provider is not automatically a trusted backup.
 ## 7. Market intelligence
 
 ### 7.1 Market Regime Intelligence
+
 - Classify trending, sideways, volatile and transitional regimes per
   index/market, with confidence and the evidence behind the label.
 - Track volatility (India VIX, realised vol), breadth (advance/decline,
@@ -310,6 +324,7 @@ A configured backup provider is not automatically a trusted backup.
   never override the independent risk layers.
 
 ### 7.2 Sector Rotation Intelligence
+
 - Sector performance vs NIFTY; leading, improving, weakening and lagging
   sectors; relative strength across multiple timeframes.
 - Capital rotation, sector momentum and participation (breadth within
@@ -319,6 +334,7 @@ A configured backup provider is not automatically a trusted backup.
   flagged as fighting the tape.
 
 ### 7.3 Scanners (inputs to opportunity intelligence)
+
 - Intraday: momentum, breakout, volume spike, VWAP reclaim, opening
   range, relative strength, gap plays, liquidity/circuit filters.
 - Swing/positional: trend, pullback, consolidation breakout, RS leaders,
@@ -331,12 +347,14 @@ A configured backup provider is not automatically a trusted backup.
   auto support/resistance and pattern detection, replay.
 
 ### 7.4 Opportunity Intelligence Engine
+
 Unified ranking of every candidate considering: regime compatibility,
 sector strength, technical structure, volume/liquidity, fundamental and
 event context, AI probability and confidence, risk/reward, and current
 portfolio exposure.
 
 Every opportunity is classified **TRADE, WATCH or SKIP**, with:
+
 - **Ranking score** (relative attractiveness vs other candidates),
 - **Probability** (estimated likelihood of a defined outcome over a
   specified horizon, e.g. reaching +1.5R before −1R within 10 sessions),
@@ -354,6 +372,7 @@ confidence. Each classification carries a plain-language explanation of
 the factors for and against, and what would change the classification.
 
 ### 7.5 Portfolio Risk Intelligence
+
 - Aggregate open risk (sum of max loss to SL), sector and correlated-stock
   concentration, gross/net exposure, margin utilisation.
 - Options: net delta and other Greeks, premium at risk, expiry exposure.
@@ -361,6 +380,7 @@ the factors for and against, and what would change the classification.
   correlated gaps, IV changes; estimated loss per scenario in ₹ and %.
 
 ### 7.6 Options and futures intelligence
+
 - Live option chain: LTP, bid/ask, volume, OI/change in OI, IV, Greeks,
   PCR, max pain, IV rank/percentile/skew, ATM straddle.
 - Strategy builder: standard templates plus custom multi-leg; payoff,
@@ -371,12 +391,14 @@ the factors for and against, and what would change the classification.
 ## 8. AI and quantitative research
 
 ### 8.1 Separate intelligence components
+
 Distinct models/methods, each validated on its own merits:
 regime classification; directional prediction; volatility prediction;
 opportunity ranking; anomaly detection; portfolio risk analysis.
 No single model is trusted across all problems, trade types or timeframes.
 
 ### 8.2 Model accountability
+
 - Every prediction recorded: timestamp, model version, inputs/features
   version, probability, confidence, forecast horizon, regime at
   prediction time. Probability and confidence are stored, displayed and
@@ -399,6 +421,7 @@ No single model is trusted across all problems, trade types or timeframes.
   shown at the time preserved alongside.
 
 ### 8.3 Quantitative Research Centre
+
 - Strategy discovery and hypothesis testing with recorded hypotheses.
 - Sector- and regime-based performance analysis; event studies.
 - Unusual volume/volatility detection; FII/DII and cross-asset analysis.
@@ -423,10 +446,12 @@ No single model is trusted across all problems, trade types or timeframes.
 ### 10.1 Two independent layers
 
 **Strategy Risk Engine** (per strategy/trade):
+
 - Position sizing, initial stop-loss, trailing stop-loss, risk/reward,
   strategy-specific rules (time stop, partial booking, expiry rules).
 
 **Independent Execution Risk Guardian** (platform-wide, veto power):
+
 - Daily/weekly loss limits, maximum exposure, margin checks, stale-feed
   detection, duplicate-order prevention, slippage limits, kill switch,
   order validation and broker reconciliation.
@@ -442,6 +467,7 @@ No single model is trusted across all problems, trade types or timeframes.
   Ashish is alerted that they bypassed platform controls.
 
 ### 10.2 Stop-loss rules
+
 - Initial SL set before entry (ATR/structure based per strategy), never
   widened to accommodate a losing position. No exceptions, no averaging
   down to rescue a trade.
@@ -452,6 +478,7 @@ No single model is trusted across all problems, trade types or timeframes.
   quantified in the trade plan and stress tests.
 
 ### 10.3 Initial risk settings (retained from V1; definitions added)
+
 - **Paper capital ₹5,00,000:** starting paper equity. Equity thereafter =
   cash + mark-to-market of open positions − estimated exit costs.
 - **Risk per trade 0.75%:** maximum planned loss to initial SL including
@@ -519,6 +546,7 @@ No single model is trusted across all problems, trade types or timeframes.
   fully counted in risk, margin and Greeks).
 
 ### 10.4 Derivatives-specific controls
+
 - Lot-size-aware sizing; premium-at-risk cap for option buying; defined
   max loss required for spreads; naked short options disabled unless a
   specific strategy, margin model and Ashish approval exist.
@@ -529,6 +557,7 @@ No single model is trusted across all problems, trade types or timeframes.
 ## 11. Backtesting and strategy validation
 
 Strategy Lab requirements:
+
 - Realistic costs: brokerage, STT and other taxes, exchange/SEBI charges,
   GST; slippage and bid/ask spreads where data permits.
 - Liquidity constraints, partial fills, circuit limits, execution
@@ -620,6 +649,7 @@ Strategy Lab requirements:
 ## 15. Live trading readiness
 
 Live trading remains disabled until evidence, not enthusiasm, supports it:
+
 - Positive out-of-sample expectancy after all costs.
 - Performance demonstrated across different market regimes.
 - Properly calibrated probabilities (predicted vs actual, by regime).
@@ -664,6 +694,7 @@ representative observations. If the required evidence is unavailable
 incomplete regardless of elapsed time.
 
 ### Phase 1 — Architecture and technical specification
+
 - Scope: stack comparison/selection, service contracts, data model,
   hardware sizing, security design, entitlement verification.
   Phase 1 specification must also cover: technology/database comparison;
@@ -739,6 +770,7 @@ incomplete regardless of elapsed time.
 - Limitations: no trading functionality. Completion: Ashish approves spec.
 
 ### Phase 2 — Local data foundation and market-data integration
+
 - Scope: provider adapters (Upstox first), Raw Vault, normalisation,
   quality engine, historical store, instrument master, backups.
 - Dependencies: Phase 1; provider account/API access.
@@ -751,6 +783,7 @@ incomplete regardless of elapsed time.
   week of ingestion with lineage on sampled records.
 
 ### Phase 3 — Market intelligence terminal and dashboards
+
 - Scope: Command Centre, regime intelligence v1, charts/TA, watchlists,
   breadth/volatility dashboards, auth/2FA, audit log.
 - Dependencies: Phase 2. Deliverables: usable daily terminal.
@@ -761,6 +794,7 @@ incomplete regardless of elapsed time.
   daily for market review for two weeks.
 
 ### Phase 4 — Scanner, sector rotation and opportunity intelligence
+
 - Scope: sector rotation, scanners, Opportunity Engine with
   TRADE/WATCH/SKIP, separate score/probability/risk, explanations.
 - Dependencies: Phases 2–3. Deliverables: ranked explained opportunities.
@@ -771,6 +805,7 @@ incomplete regardless of elapsed time.
 - Completion: four weeks of logged classifications ready for review.
 
 ### Phase 5 — Risk engine and paper trading
+
 - Scope: Strategy Risk Engine, Execution Risk Guardian (paper mode),
   paper engine, journal, alerts, portfolio risk intelligence, stress tests.
 - Dependencies: Phase 4. Deliverables: end-to-end paper trading.
@@ -781,6 +816,7 @@ incomplete regardless of elapsed time.
   trading running under Section 10.3 settings.
 
 ### Phase 6 — Strategy Lab and quantitative research
+
 - Scope: backtesting, walk-forward/Monte Carlo, replay, Research Centre,
   model accountability, feature store hardening.
 - Dependencies: Phases 2, 5. Deliverables: validated strategy pipeline.
@@ -791,6 +827,7 @@ incomplete regardless of elapsed time.
 - Completion: at least one strategy completes full validation reporting.
 
 ### Phase 7 — Options and futures intelligence
+
 - Scope: chain/Greeks analytics, strategy builder/payoff, futures/OI,
   derivatives risk controls, volatility models.
 - Dependencies: Phases 2, 5, 6. Deliverables: derivatives desk in paper mode.
@@ -801,6 +838,7 @@ incomplete regardless of elapsed time.
 - Completion: paper options strategies journalled with full risk metrics.
 
 ### Phase 8 — News, events and fundamental intelligence
+
 - Scope: event calendar, verified/reported/AI-interpretation layers,
   fundamentals, FII/DII, earnings context in opportunity engine.
 - Dependencies: Phases 3–4. Deliverables: event-aware intelligence.
@@ -811,6 +849,7 @@ incomplete regardless of elapsed time.
 - Completion: one full earnings/event cycle reviewed.
 
 ### Phase 9 — Supervised broker execution
+
 - Scope: broker integration, reconciliation, supervised one-click orders,
   compliance verification at that time.
 - Dependencies: Section 15 readiness + Ashish's written approval.
@@ -822,6 +861,7 @@ incomplete regardless of elapsed time.
 - Completion: supervised period reviewed against readiness criteria.
 
 ### Phase 10 — Performance optimisation and operational hardening
+
 - Scope: latency/storage optimisation, reliability, backup/recovery
   drills, security review, documentation.
 - Dependencies: Phases 2–9 as applicable. Deliverables: hardened platform.
@@ -853,6 +893,7 @@ open until Phase 1. Design approval remains separate from implementation
 approval and live-trading authorisation.
 
 ### 20.1 Failure management and recovery
+
 Formal system state machine:
 **Normal → Degraded → Trading Halted → Recovery → Reconciliation → Normal.**
 State transitions, triggers and permitted actions are defined per state
@@ -869,6 +910,7 @@ behaviour has been verified; they are not a universal substitute for a
 recovery procedure.
 
 ### 20.2 Advanced portfolio risk
+
 Portfolio risk includes overnight/gap risk; cross-sector and changing
 correlation; options gamma, vega, theta and expiry exposure;
 conservative liquidation estimates; liquidity/market-impact risk;
@@ -877,6 +919,7 @@ not guarantees against losses exceeding those limits, and the UI must
 present them that way.
 
 ### 20.3 Quantitative evidence standards
+
 Formal evidence required before a strategy graduates between research,
 validation, paper and live stages: effective sample size; expectancy
 confidence intervals; out-of-sample and walk-forward validation;
@@ -894,6 +937,7 @@ Thresholds set after seeing results are invalid; changes require a new
 validation cycle.
 
 ### 20.4 Market data integrity
+
 Explicit data-truth and reconciliation rules: exchange vs receipt
 timestamps; clock synchronisation; provider price divergence handling;
 missing ticks and candle reconstruction (marked as reconstructed);
@@ -903,6 +947,7 @@ not silently feed trading decisions; it is flagged, excluded or blocks
 trading per Section 6.3.
 
 ### 20.5 Strategy lifecycle governance
+
 Controlled lifecycle: **Research → Validation → Paper Trading →
 Supervised Live → Production Monitoring**, with defined promotion,
 suspension, rollback and retirement criteria at each gate. Performance
@@ -913,6 +958,7 @@ monitoring; it does not authorise autonomous execution or remove the
 requirement for separate live-execution approval.**
 
 ### 20.6 Hierarchical safety controls
+
 Independent controls at each level: strategy suspension; model
 suspension; instrument-level restrictions; provider-level restrictions;
 global new-order kill switch; emergency liquidation procedure.
@@ -921,6 +967,7 @@ safeguards (who can trigger, confirmation, order sequencing, audit),
 distinct from the ordinary kill switch.
 
 ### 20.7 Operational observability
+
 Platform-health dashboard: feed latency/freshness/missing-data rates;
 API rate-limit consumption; database/storage health; model inference
 latency; scanner processing performance; order acknowledgement and
@@ -930,6 +977,7 @@ its own data, models or infrastructure cannot be trusted, and degrade
 or halt accordingly (Section 20.1).
 
 ### 20.8 Formal acceptance and sign-off
+
 Every module and phase has measurable pass/fail criteria and documented
 evidence covering data integrity, functional correctness, risk
 enforcement, performance, security, failure recovery and
