@@ -1,0 +1,40 @@
+# Secrets & local config — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+secrets/
+
+# Data — market data, databases, backups stay local
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.parquet
+backups/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+dist/
+build/
+.next/
+.turbo/
+
+# Tooling / OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.log
