@@ -1,0 +1,25 @@
+name: Bug report
+description: Something behaves incorrectly (risk/Guardian bugs are priority)
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Expected vs actual behaviour. No secrets, tokens, or account IDs.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Steps, inputs, or failing test.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [risk, guardian, paper, reconciliation, data, api, docs, ci, other]
+    validations:
+      required: true

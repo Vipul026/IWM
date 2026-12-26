@@ -38,3 +38,5 @@ build/
 .idea/
 .vscode/
 *.log
+
+*.egg-info/
