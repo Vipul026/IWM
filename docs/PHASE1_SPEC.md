@@ -16,6 +16,7 @@ of drafting — this draft was prepared locally and is not yet pushed).
 ## 1. Purpose, scope, non-goals, approval gates
 
 ### 1.1 Purpose [APPROVED]
+
 IWM$ is a market intelligence system that happens to generate trades —
 not a stock prediction bot (Design V2 §1). Phase 1 turns the frozen
 Design V2 architecture into enforceable engineering contracts: service
@@ -26,6 +27,7 @@ the architecture *can enforce* what V2 promises, before any trading
 functionality is built.
 
 ### 1.2 Scope of Phase 1
+
 1. Technology comparison and a justified recommendation (Section 2),
    decided by benchmark evidence, not preference.
 2. Service/module contracts and boundaries (Section 3).
@@ -47,6 +49,7 @@ functionality is built.
     testing requirement) — benchmark code only, not product code.
 
 ### 1.3 Non-goals [APPROVED]
+
 - No trading functionality, signals, or order placement of any kind.
 - No broker account connection; no broker credentials requested or stored.
 - No public signup, subscriptions, SaaS features, public signals, or
@@ -59,8 +62,9 @@ functionality is built.
   spec decisions or open items, not silent design changes.
 
 ### 1.4 Approval gates [APPROVED]
+
 | Gate | State | Evidence |
-|---|---|---|
+| --- | --- | --- |
 | Design V2 approval | **Approved by Ashish, 27 Dec 2026** | This spec was authorised on that basis |
 | Phase 1 specification | In progress (this document) | Ashish reviews and approves/revises |
 | Implementation (Phase 2+) | **NOT approved** | Requires Phase 1 review sign-off in decision log |
@@ -73,6 +77,7 @@ live-trading authorisation. Each gate is recorded in the decision log
 (Section 15.4) with date, scope, and conditions.
 
 ### 1.5 Governing principles carried from V2 [APPROVED]
+
 Capital preservation → disciplined decisions → measurable performance →
 realistic returns. Optimise risk-adjusted expectancy after all costs.
 No-trade is a first-class, logged decision. Deterministic calculation is
@@ -90,8 +95,9 @@ and recommends, but **the final choice is Ashish's, made after the
 benchmark plan in §2.6 runs on his hardware** [APPROVED process].
 
 ### 2.1 Decision criteria and weights [RECOMMENDATION]
+
 | Criterion | Weight | What it means here |
-|---|---|---|
+| --- | --- | --- |
 | Local performance | 25% | Ingestion throughput, scanner latency, backtest speed on Ashish's machine |
 | Reliability | 25% | Crash behaviour, data integrity, recovery, failure isolation |
 | Maintainability | 25% | Ashish + Muse can read, test, and change it for years; ecosystem health |
@@ -102,8 +108,9 @@ Scoring is 1–5 per criterion with written justification; any option
 scoring <3 on reliability is eliminated regardless of total.
 
 ### 2.2 Backend / services
+
 | Option | Strengths | Weaknesses | Fit |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Python 3.12 + FastAPI** | Best quant/ML ecosystem (pandas, polars, scikit-learn, vectorised backtests); fast development; Ashish's scripting base | GIL limits CPU parallelism (mitigate: separate processes per service); runtime type safety weaker (mitigate: strict typing + pydantic contracts) | **Recommended** |
 | Go | Excellent concurrency, single binary, strong for ingestion/Guardian | Quant/ML ecosystem thin; backtest/research code would still need Python → two languages to maintain | Strong alternative for Guardian/ingestion only |
 | TypeScript + Node (NestJS/Fastify) | One language with frontend; good WebSocket story | Numerical/ML ecosystem weakest of the three; research code awkward | Not recommended as primary |
@@ -120,8 +127,9 @@ ingestion service only — the adapter contract (Section 4) makes that a
 contained swap.
 
 ### 2.3 Frontend
+
 | Option | Strengths | Weaknesses | Fit |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **React + TypeScript + Vite** | Largest ecosystem; terminal-style dense UI well supported; local static build served by backend | SPA routing/auth handled manually | **Recommended** |
 | Next.js | SSR, routing, conventions | SSR/server runtime unnecessary for a local single-user terminal; more moving parts | Not needed |
 | SvelteKit | Light, fast | Smaller charting/component ecosystem | Viable, second choice |
@@ -133,9 +141,11 @@ Matrix-green accents, conventional red/green for market direction
 (V2 §16; accent **[OPEN]** confirmation, Section 14).
 
 ### 2.4 Database, time-series, queue/eventing, charting
+
 **Primary store:**
+
 | Option | Strengths | Weaknesses | Fit |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **PostgreSQL 16 + TimescaleDB** | One store for relational + time-series; hypertables, compression, continuous aggregates for candles; mature backup/PITR; SQL everywhere | Heavier than SQLite; Timescale licence terms to record in entitlement/dependency register | **Recommended** |
 | PostgreSQL alone | Simpler; partitioning by month manually | Candle aggregation/compression hand-rolled | Fallback if Timescale rejected |
 | SQLite (+ DuckDB for analytics) | Zero-admin, single file, excellent local story | Concurrent writers (ingestion + UI + backtest) contend; time-series queries slower at scale | Viable for minimum profile; migration path must be proven |
@@ -146,8 +156,9 @@ store; DuckDB permitted as a read-only analytics sidecar over exported
 Parquet for research, never as a system of record.
 
 **Queue/eventing:**
+
 | Option | Strengths | Weaknesses | Fit |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **Redis Streams** | Simple, durable-enough consumer groups, also cache/pub-sub for UI fan-out | Another process; persistence must be configured (AOF) | **Recommended** |
 | NATS JetStream | Excellent streaming semantics | Extra system to learn/operate; less needed at this scale | Second choice |
 | In-process queues only | Zero infrastructure | No crash isolation between ingestion and consumers; tick loss on restart | Only acceptable inside a single service |
@@ -160,8 +171,9 @@ history. Event contracts are versioned (Section 3.3); transport is
 replaceable.
 
 **Charting:**
+
 | Option | Strengths | Weaknesses | Fit |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | **TradingView Lightweight Charts** | Fast canvas OHLC, indicators/drawings feasible, small | Attribution requirement; advanced drawings hand-built | **Recommended for price charts** |
 | Apache ECharts | Rich dashboards, heatmaps, payoff curves | Heavier; OHLC interactions less trading-native | **Recommended for analytics/payoff/sector views** |
 | Plotly | Research-friendly | Slow for live dense terminal | Research notebooks only |
@@ -181,6 +193,7 @@ Ashish explicitly approves that integration **[APPROVED principle]**.
 credentials (Section 12).
 
 ### 2.5 Hardware profiles [RECOMMENDATION — Ashish chooses, V2 Amendment 3]
+
 Workload basis: NIFTY 500 universe scanning **[OPEN default]**, ~2,000
 subscribed instruments full-mode ticks (Upstox free-tier scale, to be
 verified in entitlement registry), 1-minute candles for universe,
@@ -195,7 +208,7 @@ only per entitlement terms (Section 5.4); option-chain snapshots
 19M rows/year per index before compression.
 
 | | (a) Minimum viable | (b) Recommended |
-|---|---|---|
+| --- | --- | --- |
 | CPU | 4 cores (modern x86/ARM) | 8+ cores |
 | RAM | 16 GB | 32 GB |
 | Storage | 256 GB SSD (NVMe preferred), ≥100 GB free for platform | 1 TB NVMe |
@@ -208,7 +221,9 @@ The design must run acceptably on (a) and scale to (b) without redesign
 (Section 14) — the benchmark plan runs on that machine.
 
 ### 2.6 Benchmark plan (Phase 1 evidence) [RECOMMENDATION thresholds]
+
 Prototype ingestion benchmark (throwaway code, clearly labelled):
+
 1. **Tick ingestion:** replay synthetic/recorded ticks at 1×, 2×, 5×
    expected peak (peak assumption: 2,000 instruments, avg 2 ticks/s,
    burst 10/s → 4,000–20,000 ticks/s). Pass: zero loss at 2× peak for
@@ -232,12 +247,13 @@ based on these numbers — that is the Phase 1 decision gate.
 ## 3. Service/module contracts and boundaries
 
 ### 3.1 Module map [APPROVED boundaries, V2 §5.2]
+
 Each module is independently deployable (own process/container),
 communicates only through versioned contracts (§3.3), and owns its
 tables (Section 5). No module reads another module's tables directly.
 
 | # | Module | Owns | Must never |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | 1 | Provider Adapters (per provider) | Provider sessions, rate limits, format translation, entitlement + feed-health reporting | Leak provider formats past the adapter; place orders (data adapters) |
 | 2 | Ingestion Service | Subscriptions, reconnect/backfill, raw capture | Discard or mutate raw payloads; silently drop ticks |
 | 3 | Data Platform (Vault, Normalisation, Quality, Historical, Feature Store, Lineage, Entitlement Registry) | Canonical data, quality flags, feature versions | Serve unflagged questionable data to intelligence |
@@ -254,6 +270,7 @@ tables (Section 5). No module reads another module's tables directly.
 | 14 | Operations | Scheduler, backups, monitoring, health, failure state machine (§10.1) | Auto-restart into trading without reconciliation |
 
 ### 3.2 Order-path contract [APPROVED, V2 §5.3]
+
 `Opportunity → Strategy Risk Engine → Execution Risk Guardian →
 Paper Engine OR Supervised Execution` (parallel destinations, same risk
 validation). Every platform-routed order, including one-click, passes
@@ -262,6 +279,7 @@ platform control; reconciliation detects, journals, and counts them
 (V2 Amendment 6). No path exists from news/AI interpretation to an order.
 
 ### 3.3 Contract rules [RECOMMENDATION mechanics]
+
 - All inter-module messages are versioned schemas (pydantic models
   exported as JSON Schema in `contracts/`), semantic-versioned;
   breaking change = major bump + migration note.
@@ -280,6 +298,7 @@ platform control; reconciliation detects, journals, and counts them
 ## 4. Data contracts
 
 ### 4.1 Identity, time, units [RECOMMENDATION mechanics, APPROVED rules]
+
 - **Instrument identity:** internal `instrument_id` (UUID) mapped to
   exchange + segment + symbol + expiry/strike/option-type where
   applicable; provider symbols are mappings, never primary keys.
@@ -298,6 +317,7 @@ platform control; reconciliation detects, journals, and counts them
   `quality_rejected`). Never zero-filled (V2 §6.2).
 
 ### 4.2 Canonical schemas (fields; types enforced by contract schemas)
+
 **Tick:** `instrument_id, exchange_ts, receipt_ts, ltp, bid, ask,
 bid_qty, ask_qty, last_qty, volume_cumulative, oi (nullable),
 provider, provider_seq (nullable), quality_flags[], segment_id`
@@ -338,6 +358,7 @@ instruments[], verification_status, model_version (if AI layer)`.
 Layers are separated in storage, UI, and alerts (V2 §9) **[APPROVED]**.
 
 ### 4.3 Lineage [APPROVED requirement]
+
 Every derived artefact (feature value set, signal, decision, backtest
 result) records: input dataset identifiers + versions/snapshot hashes,
 feature-definition versions, code version (git SHA), parameters, and
@@ -345,6 +366,7 @@ produced_at. Lineage query must answer "which raw records produced this
 decision?" for a sampled decision within the Phase 2 acceptance test.
 
 ### 4.4 Idempotency keys [RECOMMENDATION mechanics]
+
 - Order submission: `idempotency_key = hash(environment, proposal_id,
   attempt_epoch)`; the Guardian and execution adapter both deduplicate
   on it; a retry after uncertain submission first reconciles broker
@@ -355,6 +377,7 @@ decision?" for a sampled decision within the Phase 2 acceptance test.
 - Journal/analytics writes: natural key per record type; append-only.
 
 ### 4.5 Entitlement Registry [APPROVED, V2 §6.1]
+
 One row per provider × data product, fields: `provider, product,
 entitled (bool), instruments_limit, rate_limits, history_depth_by_interval,
 expired_derivatives_available, storage_permitted, retention_limit,
@@ -373,6 +396,7 @@ formats. Static-IP/2FA/order-rate requirements are verified at
 execution time, not hardcoded (V2 §13).
 
 ### 4.6 Provider health and failover re-baselining [APPROVED, V2 §6.3]
+
 - Continuous health per provider: connection, heartbeat, tick
   staleness, exchange-vs-receipt timestamp consistency, sequence gaps,
   price divergence vs other sources.
@@ -397,6 +421,7 @@ execution time, not hardcoded (V2 §13).
 ## 5. Database schema outline
 
 ### 5.1 Conventions [RECOMMENDATION]
+
 PostgreSQL schemas per module (`data`, `intelligence`, `risk`,
 `trading_paper`, `trading_live`, `journal`, `ops`, `audit`); cross-schema
 foreign keys only to `data.instruments` and decision/order IDs.
@@ -407,6 +432,7 @@ tested against a restored backup before release. All tables have
 DELETE revoked for application roles).
 
 ### 5.2 Core entities (outline, not DDL)
+
 - **data:** `instruments`, `instrument_provider_map`,
   `instrument_master_versions`, `corporate_actions`, `raw_payloads`
   (vault; partitioned monthly), `ticks` (hypertable; retention per
@@ -432,6 +458,7 @@ DELETE revoked for application roles).
   `system_state_transitions`, `decision_log` (approvals).
 
 ### 5.3 Keys and integrity [RECOMMENDATION]
+
 UUIDv7 primary keys (time-ordered); unique constraints on idempotency
 keys (§4.4) and natural keys (e.g. candle bucket). Check constraints:
 prices > 0 where applicable, `stop_loss` on correct side of entry for
@@ -439,6 +466,7 @@ long/short, filled_qty ≤ qty. Money as `NUMERIC(14,2)` INR; ratios as
 `NUMERIC(10,6)`.
 
 ### 5.4 Retention [APPROVED principle, RECOMMENDATION values]
+
 Retention follows the Entitlement Registry first (provider terms win
 over convenience). Defaults pending registry verification: raw payloads
 90 days hot then compressed archive if terms permit; ticks per terms
@@ -448,6 +476,7 @@ orders, journal, audit: indefinite (they are Ashish's own records).
 Deletion jobs log what was deleted, when, and under which registry rule.
 
 ### 5.5 Backup [APPROVED requirement]
+
 Automated backups with tested restoration (V2 §5.1/§14). Mechanics in
 §11.3 (RPO/RTO). A backup that has never been restored is treated as
 no backup; restore drills are scheduled and logged in `restore_drills`.
@@ -462,6 +491,7 @@ live in versioned `risk_policies`; changes only via the audited settings
 process (§7.6), never from the trading UI.
 
 ### 6.1 Equity and baselines
+
 - `equity = cash + Σ(position qty × mark price) − estimated exit costs`
   for open positions; mark = last validated price (stale mark ⇒ equity
   flagged estimated; Guardian treats unverified equity as missing input).
@@ -476,14 +506,17 @@ process (§7.6), never from the trading UI.
   since baseline`. Daily P&L = equity − adjusted start-of-day baseline.
 
 ### 6.2 Position sizing — long and short
+
 Risk amount: `R_inr = risk_pct × current_equity` (0.75% ⇒ ₹3,750 at
 ₹5,00,000). Per-unit planned loss including cost allowance:
+
 - Long: `loss_per_unit = (entry − stop) + cost_per_unit`
 - Short: `loss_per_unit = (stop − entry) + cost_per_unit`
 where `cost_per_unit` = estimated round-trip cost per unit (§6.4) +
 slippage allowance (§6.4). Raw quantity:
 `qty_raw = floor(R_inr / loss_per_unit)`.
 Then apply, in order, each rounding **toward less risk**:
+
 1. **Lot rounding:** `qty = floor(qty_raw / lot_size) × lot_size`
    (lot_size = 1 for cash equity). If qty = 0, trade is not taken —
    never rounded up.
@@ -504,6 +537,7 @@ cost+slippage allowance ₹2/unit ⇒ loss/unit ₹22 ⇒ qty_raw = 170;
 lot 1 ⇒ 170 shares; planned max loss = 170 × ₹22 = ₹3,740 ≤ ₹3,750. ✔
 
 ### 6.3 Tick-size rounding
+
 Entry limit prices round toward the market side that does not increase
 risk (long entry: round down; short entry: round up). Stop-loss prices
 round **away from entry** only if that keeps planned loss ≤ R_inr after
@@ -512,6 +546,7 @@ increase planned loss beyond R_inr — the sizing function re-verifies
 `qty × loss_per_unit ≤ R_inr` after all rounding and fails closed if not.
 
 ### 6.4 Costs and slippage model
+
 Cost model is versioned data, not code constants: brokerage, STT,
 exchange charges, SEBI charges, GST, stamp duty — per segment
 (equity delivery/intraday, futures, options) with effective dates;
@@ -523,6 +558,7 @@ and Guardian all use the same cost-model version for a given decision
 (reproducibility, Section 9).
 
 ### 6.5 Stop-loss and trailing rules [APPROVED principles]
+
 - Initial SL set before entry (ATR/structure per strategy), **never
   widened**. No averaging down. SL fill is not guaranteed; gap/circuit/
   liquidity risk quantified in the plan and stress tiers (§6.7).
@@ -538,6 +574,7 @@ and Guardian all use the same cost-model version for a given decision
   All expectancy reporting is in R and ₹, after costs.
 
 ### 6.6 Daily/weekly limits and breach behaviour
+
 - Daily loss = −(equity − adjusted start-of-day baseline) when
   negative; breach at ≥ 2% of start-of-day equity. Weekly likewise at
   5% of start-of-week equity. Realised + unrealised, including costs.
@@ -551,6 +588,7 @@ and Guardian all use the same cost-model version for a given decision
   breach blocks new entries; nothing auto-liquidates (Section 7.7).
 
 ### 6.7 Aggregate open risk — 3% modelled cap with tiered scenarios [APPROVED]
+
 The 3% cap is the **maximum permitted modelled conservative
 liquidation-risk estimate**, not a guaranteed maximum loss (V2 §10.3).
 For each open position, conservative estimated liquidation loss =
@@ -562,6 +600,7 @@ between uncorrelated positions in the cap calculation; netting shown
 only as supplementary information).
 
 Four tiers are computed and displayed separately:
+
 1. **Base-case** estimated liquidation loss (current prices + costs).
 2. **Stressed** (adverse move: **[RECOMMENDATION]** index −2%/+2% as
    applicable, IV +5 points, spreads ×2).
@@ -581,6 +620,7 @@ movement; caps shrink immediately when equity falls (existing positions
 not force-closed solely by shrinkage; no additions).
 
 ### 6.8 Sector/correlation clusters and derivatives stress [APPROVED]
+
 - No sector or correlated cluster may exceed 40% of the 3% aggregate
   cap (= 1.2% of equity) in stressed underlying-equivalent loss.
 - Clusters: sector membership plus correlation clusters computed from
@@ -598,6 +638,7 @@ not force-closed solely by shrinkage; no additions).
   strategy + margin model + Ashish approval exist (V2 §10.4).
 
 ### 6.9 Multi-leg counting [RECOMMENDATION — proposed in V2]
+
 A multi-leg options strategy counts as **one** position toward the
 max-5 count; every leg counts fully in risk tiers, margin, and Greeks.
 Legs share `strategy_position_id`. If one leg fills and another does
@@ -616,6 +657,7 @@ submission. Proposal, confirmation, submission, and acknowledgement
 are four distinct logged events.
 
 ### 7.1 Validation inputs (all required; §7.5 on missing/uncertain)
+
 Proposal (§4.2), current validated market snapshot for the instrument
 (price, bid/ask, depth summary, feed age, segment/provider), session
 state, portfolio state (positions, pending orders, equity, margin),
@@ -624,6 +666,7 @@ risk policy version, reconciliation state, system failure state
 strategies cannot propose), cost-model version.
 
 ### 7.2 Validation checks (each returns pass/fail + measured value)
+
 1. **Session:** market open for segment; order type permitted in
    current session state; unexpected session state ⇒ fail.
 2. **Feed integrity:** snapshot age ≤ **[RECOMMENDATION: 2 s intraday,
@@ -661,6 +704,7 @@ strategies cannot propose), cost-model version.
 12. **Kill switch:** not engaged (Stop state, §7.7).
 
 ### 7.3 Output contract
+
 `GuardianDecision { proposal_id, decision: APPROVE|REJECT,
 checks: [{name, result, measured, threshold, policy_version}],
 validated_at, snapshot_ref, guardian_version, decision_hash }`.
@@ -671,6 +715,7 @@ submission; after that, revalidate (this is the second validation in
 supervised flow).
 
 ### 7.4 Fail-closed behaviour [APPROVED]
+
 Guardian crash, unreachable, timeout **[RECOMMENDATION: 2 s]**,
 malformed response, or uncertain result ⇒ **no new platform orders**.
 Timeout/failure is never approval. Paper trading is equally blocked
@@ -678,6 +723,7 @@ Timeout/failure is never approval. Paper trading is equally blocked
 broker infrastructure (Section 12).
 
 ### 7.5 Missing/uncertain input = reject [APPROVED]
+
 If any §7.1 input is missing, stale, internally inconsistent, or
 flagged unquantifiable, the Guardian rejects with reason
 `INPUT_MISSING_OR_UNCERTAIN` naming the input. There is no partial
@@ -685,6 +731,7 @@ approval and no default-allow path in code; unit tests must prove each
 input's absence rejects (Section 13).
 
 ### 7.6 Non-overridable invariants vs overridable thresholds [APPROVED]
+
 **Non-overridable** (no trading override exists; changing them requires
 the audited risk-policy settings process with deliberate confirmation,
 cooling-off **[RECOMMENDATION: changes apply next session]**, and
@@ -698,6 +745,7 @@ cap, price-deviation bound within 2× default. Overrides never persist
 beyond the single proposal.
 
 ### 7.7 Stop / Cancel / Liquidate — three separate actions [APPROVED]
+
 - **Stop (kill switch):** prevents all new platform orders immediately;
   does not cancel pending orders and does **not** liquidate positions.
   Engaging Stop is one action, always available, no confirmation delay;
@@ -726,6 +774,7 @@ paper against the paper engine's ledger so behaviour is rehearsed
 (V2 §14), not a once-a-day comparison of totals.
 
 ### 8.1 Order states
+
 `PROPOSED → GUARDIAN_APPROVED → CONFIRMED (supervised) → SUBMITTED →
 ACKNOWLEDGED → PARTIALLY_FILLED → FILLED`, with terminal/alternate
 states `REJECTED_BY_GUARDIAN`, `REJECTED_BY_BROKER`, `CANCEL_REQUESTED
@@ -737,6 +786,7 @@ resolved to a known state. No state transition is assumed from a
 timeout.
 
 ### 8.2 Position reconciliation
+
 Platform positions vs broker positions compared on: instrument, qty,
 avg price (tolerance **[RECOMMENDATION: 1 tick]**), product type.
 Discrepancy classes: `MATCHED`, `QTY_MISMATCH`, `PRICE_MISMATCH`,
@@ -752,6 +802,7 @@ correct-platform-record; choice + reason audit-logged; Guardian
 unblocks only when discrepancy state = resolved.
 
 ### 8.3 Reconciliation runs
+
 Triggers: startup/recovery, after every submission/ack/cancel, on
 broker reconnect, periodically **[RECOMMENDATION: every 60 s during
 market hours in live]**, and on demand. Each run records inputs
@@ -764,6 +815,7 @@ through Reconciliation before Normal (§10.1) — no exceptions.
 Every TRADE/WATCH/SKIP decision and every paper/live execution
 preserves an immutable record sufficient to reconstruct exactly why it
 was permitted, rejected, taken, or skipped [APPROVED, V2 §8.2/§17]:
+
 - Decision: timestamp, instrument, classification, ranking score,
   probability, confidence (separate quantities), explanation shown,
   regime label + evidence, sector context, feature values + feature
@@ -783,9 +835,11 @@ was permitted, rejected, taken, or skipped [APPROVED, V2 §8.2/§17]:
 ## 10. Failure management
 
 ### 10.1 Failure state machine [APPROVED, V2 §20.1]
+
 `Normal → Degraded → Trading Halted → Recovery → Reconciliation →
 Normal`. Transitions, triggers, and permitted actions are defined per
 state, visible in UI, and logged in `system_state_transitions`.
+
 - **Normal:** all functions.
 - **Degraded:** non-critical impairment (e.g. backup provider in use
   validated, news source down, one scanner failing). No new orders if
@@ -805,11 +859,12 @@ protective orders relied on only where supported and verified
 (V2 §20.1).
 
 ### 10.2 Failure-test matrix (prove, don't document) [APPROVED scenarios]
+
 Each test runs in paper/simulation before the relevant phase sign-off;
 pass = required behaviour observed in logs/UI + no invariant violated.
 
 | ID | Scenario | Required behaviour | Pass criteria |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | F-01 | Internet disconnects mid-session | No new orders; feed marked stale within threshold; alert via independent path if configured | Guardian rejects with feed reason; zero submissions during outage; recovery passes through Reconciliation |
 | F-02 | Broker API unavailable at submission | No assumed success; order → UNKNOWN; new orders blocked | No duplicate on retry; resolution only via broker state fetch |
 | F-03 | Local machine/process crash (kill -9 each service) | Restart without duplicate orders; gaps detected/backfilled | Idempotency holds; journal complete; state machine path logged |
@@ -828,9 +883,11 @@ pass = required behaviour observed in logs/UI + no invariant violated.
 ## 11. Security, recovery, alerting, observability
 
 ### 11.1 Threat model [APPROVED scope, V2 §17]
+
 Assets: broker credentials/tokens (future), market-data entitlements,
 portfolio/decision records, risk-policy integrity, local machine.
 Threats and mitigations:
+
 - **Local machine compromise / malware:** least-privilege service
   accounts, encrypted disk, OS updates, no inbound public exposure;
   broker tokens (when they exist) encrypted at rest with key outside
@@ -855,6 +912,7 @@ Threats and mitigations:
   cooling-off on risk-policy changes.
 
 ### 11.2 Secrets handling [RECOMMENDATION mechanics]
+
 Secrets via OS keyring or encrypted local vault; injected as env vars
 at process start; never in code, repo, logs, DB plaintext, or chat.
 Separate credentials per environment; paper has **no** broker
@@ -862,8 +920,9 @@ credentials at all (Section 12). Rotation and revocation runbooks
 written before any live credential exists.
 
 ### 11.3 RPO/RTO per environment [RECOMMENDATION values]
+
 | Environment | RPO | RTO | Mechanism |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Dev/research | 24 h | Best effort | Git + nightly DB dump |
 | Paper | 5 min (journal/decisions); ticks per entitlement | 1 h | WAL archiving / 5-min snapshots + nightly full backup, one copy off-machine (encrypted) |
 | Live (future) | 0 for orders/audit (synchronous journal before submission ack handling); 5 min other data | 15 min to Trading Halted + reconciled state (not necessarily Normal) | As paper + pre-market backup verification + restore drill monthly |
@@ -872,6 +931,7 @@ Restore drills: scheduled, timed, logged; drill failure = Degraded
 state until fixed. Backup encryption keys stored separately from backups.
 
 ### 11.4 Independent alerting [APPROVED requirement]
+
 Alerts must reach Ashish when the primary app/local machine is down:
 an external heartbeat monitor (e.g. hosted ping/watchdog service)
 alerts on missed heartbeat during market hours; critical alerts
@@ -882,6 +942,7 @@ token, if used, is a secret under §11.2 and messages contain no
 credentials or full account identifiers.
 
 ### 11.5 Observability [APPROVED, V2 §20.7]
+
 Health dashboard: feed latency/freshness/missing-data rate, API
 rate-limit consumption, DB/storage health, model inference latency,
 scanner duration, order ack + reconciliation status, backup/restore
@@ -891,6 +952,7 @@ declare when its own data/models/infrastructure cannot be trusted and
 degrade/halt accordingly.
 
 ## 12. Paper/live isolation [APPROVED, V2 §5.3/§17(E)]
+
 - Shared **logical** risk policy (same `risk_policies` versions, same
   Guardian check code) with **isolated execution contexts**: separate
   schemas, credentials, state, adapters, and processes/containers.
@@ -918,7 +980,9 @@ evidence must cover sufficient sessions, data quality, and
 representative observations/regimes.
 
 ### 13.1 Phase 1 acceptance (this spec)
+
 Phase 1 passes only when **all** hold:
+
 1. Every V2 service has an interface contract (Section 3) and every
    Section 17 captured requirement + final checklist item maps to a
    spec section (traceability table in the Phase 1 review).
@@ -941,6 +1005,7 @@ Phase 1 passes only when **all** hold:
    trading.
 
 ### 13.2 Later phases (outline; each gets its own spec + evidence)
+
 - **Phase 2 Data foundation:** full session ingested with quality
   report; gaps detected/backfilled; missing never zero; lineage sampled;
   restore drill passed; F-01/F-04/F-08/F-09 tests pass. Not passed
@@ -971,6 +1036,7 @@ Phase 1 passes only when **all** hold:
   review, runbook approved.
 
 ### 13.3 Test evidence standards [RECOMMENDATION]
+
 Evidence = automated test output + logs + screenshots where UI claims
 are made, stored under `docs/evidence/phase-N/` with code version and
 date. Risk/Guardian packages: 100% branch coverage target on validation
@@ -979,6 +1045,7 @@ inputs) and Guardian (no approval when any invariant violated).
 Known-answer tests for cost model, Greeks, and R-multiple accounting.
 
 ## 14. Open decisions for Ashish [OPEN — undecided]
+
 1. **Hardware:** what machine will IWM$ run on (CPU/RAM/storage/OS,
    always-on?, UPS?) — determines profile (a)/(b) and benchmark target.
 2. **Broker/data accounts:** Upstox / Angel One / FYERS account status;
@@ -1006,6 +1073,7 @@ Known-answer tests for cost model, Greeks, and R-multiple accounting.
 ## 15. Repository structure and workflow (`aaahsheeesh/IWM`)
 
 ### 15.1 Proposed structure [RECOMMENDATION]
+
 ```
 IWM/
   README.md                  # what IWM$ is/isn't, status, gates
@@ -1028,6 +1096,7 @@ IWM/
 ```
 
 ### 15.2 Branching / PR workflow [RECOMMENDATION]
+
 - `main` = approved baseline only; branch protection: PR required, CI
   green, no force-push, no direct commits (including by Muse).
 - Work branches: `spec/phase1`, `feat/<phase>-<module>`,
@@ -1042,6 +1111,7 @@ IWM/
   (pre-commit + CI secret scanning, §11.1).
 
 ### 15.3 Coding standards [RECOMMENDATION — Ashish asked for best practices]
+
 - Python: Ruff (lint+format), mypy strict on `guardian`, `strategy-risk`,
   `libs`; pydantic contracts at every boundary; no float for money;
   timezone-aware datetimes only; tests with pytest + hypothesis.
@@ -1053,6 +1123,7 @@ IWM/
   in PR (licence, maintenance, alternatives).
 
 ### 15.4 Decision log [APPROVED requirement]
+
 `docs/decisions/DECISION_LOG.md` records every approval: date, decision,
 scope, conditions, superseded decisions. Design V2 approval
 (27 Dec 2026) is entry #1. Implementation and live-trading approvals,
