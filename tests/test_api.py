@@ -29,3 +29,10 @@ def test_paper_proposal_flow() -> None:
     assert body["decision"] == "APPROVE", body
     assert body["quantity"] > 0
     assert body["fill"] is not None
+
+
+def test_cors_allows_local_terminal_origin_only() -> None:
+    allowed = client.get("/health", headers={"Origin": "http://127.0.0.1:5173"})
+    assert allowed.headers.get("access-control-allow-origin") == "http://127.0.0.1:5173"
+    denied = client.get("/health", headers={"Origin": "https://evil.example"})
+    assert denied.headers.get("access-control-allow-origin") is None

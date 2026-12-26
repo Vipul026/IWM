@@ -28,6 +28,11 @@ class Settings:
     # Secrets/URLs come from environment only; no credential defaults.
     database_url: str = ""
     redis_url: str = "redis://localhost:6379/0"
+    # Browser origins allowed to call the local API (comma-separated env).
+    cors_origins: tuple[str, ...] = (
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+    )
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -58,4 +63,11 @@ class Settings:
             environment=os.environ.get("IWM_ENV", base.environment),
             database_url=os.environ.get("DATABASE_URL", base.database_url),
             redis_url=os.environ.get("REDIS_URL", base.redis_url),
+            cors_origins=tuple(
+                origin.strip()
+                for origin in os.environ.get("IWM_CORS_ORIGINS", ",".join(base.cors_origins)).split(
+                    ","
+                )
+                if origin.strip()
+            ),
         )
