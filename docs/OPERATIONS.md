@@ -1,4 +1,4 @@
-# IWM$ Operations Runbook (Phase 6)
+# IWM$ Operations Runbook (Phase 6–7)
 
 Paper only. Live trading is technically disabled; nothing in this
 runbook enables it. Spec refs: failure §10, security/recovery/alerting
@@ -13,6 +13,7 @@ make dev            # API on http://127.0.0.1:8000
 curl http://127.0.0.1:8000/system/health   # aggregated health
 curl http://127.0.0.1:8000/system/session  # IST session state
 curl http://127.0.0.1:8000/alerts          # recent alerts (no secrets)
+curl http://127.0.0.1:8000/paper/portfolio # durable positions/orders/PnL
 ```
 
 Stop with `Ctrl+C`. Optional Docker infra: `make infra` /
@@ -34,6 +35,41 @@ placeholder calendar — keep it updated from the exchange calendar;
 an unlisted special session fails closed for entries. Paper proposals
 outside OPEN are rejected with `SESSION_<STATE>`; research/backtest
 endpoints are unaffected.
+
+## Durable paper state (Phase 7)
+
+Paper positions, orders/fills, cash/PnL, kill-switch, Guardian
+idempotency/recent-entry guards, and failure state + audit persist in
+SQLite at `IWM_STATE_PATH` (default `data/paper-state.db`, schema v1,
+WAL + `synchronous=FULL`). Every fill, mark exit/trailing update,
+kill-switch change, and failure transition writes one atomic
+transaction snapshot with a SHA-256 checksum; a crash mid-write
+leaves the old or the new snapshot, never half of one.
+
+Startup semantics are fail-safe:
+
+- **First-ever startup:** fresh paper account, failure state NORMAL.
+- **Restart with prior state:** state is restored, then the failure
+  machine is forced into **RECOVERY**. Entries stay blocked until
+  reconciliation passes:
+  `POST /system/reconcile {"reconciled": true, "actor": "<you>", "reason": "..."}`.
+  Unknown/manual-origin positions can never reconcile clean. A failed
+  reconciliation returns to Trading Halted. Crashing during recovery
+  restarts into RECOVERY again — never into NORMAL.
+- **Corrupt state** (not SQLite, integrity/checksum failure, invalid
+  payloads, or a schema newer than the code): TRADING_HALTED + kill
+  switch engaged, `PAPER_STATE_CORRUPT` gate on proposals, and the
+  suspect file is **never overwritten**. Restore it from backup
+  (below) or move it aside deliberately and start fresh.
+
+Kill switch via API: `POST /system/kill-switch {"engaged": true}`;
+disengaging requires `{"engaged": false, "reconciled": true}` and a
+NORMAL failure state. Stop still never cancels or liquidates.
+`GET /paper/portfolio` shows positions/orders/PnL; unrealised PnL is
+`null` (unknown) without marks — `POST /paper/portfolio/marks`
+values it at supplied marks. The terminal UI surfaces session,
+failure/reconciliation, alerts, and the durable portfolio live;
+SYNTHETIC research panels are unchanged.
 
 ## Failure states
 
@@ -80,7 +116,8 @@ python scripts/backup.py verify data/backups/backup-<timestamp>
 python scripts/backup.py restore data/backups/backup-<timestamp> data/ --force
 ```
 
-- Sources: `IWM_SQLITE_PATH` (default `data/iwm.db`),
+- Sources: `IWM_STATE_PATH` (default `data/paper-state.db`),
+  `IWM_SQLITE_PATH` (default `data/iwm.db`),
   `IWM_JOURNAL_PATH` (default `data/journal.db`); destination root
   `IWM_BACKUP_DIR` (default `data/backups`).
 - Each backup is a timestamped directory with `manifest.json`
@@ -108,10 +145,12 @@ and an off-machine copy are operator responsibilities not yet wired.
    entries. On recovery, pass through Reconciliation before Normal.
 2. **Unknown/manual position:** new orders blocked. Reconcile and
    resolve via audited procedure; never delete the record to unblock.
-3. **Process/machine crash:** restart (`make dev`); state starts
-   Normal only because paper state is in-memory — verify positions/
-   journal from backup before trusting it. (Durable state is future
-   work; treat restart as Recovery → Reconciliation manually.)
+3. **Process/machine crash:** restart (`make dev`). Durable paper
+   state is restored and the system enters RECOVERY automatically;
+   verify positions/PnL in `GET /paper/portfolio`, then pass
+   reconciliation (`POST /system/reconcile`) before entries resume.
+   If state reports corrupt, do not delete it — restore from the
+   latest verified backup and investigate.
 4. **Disk full / backup failure:** halt entries if journal/audit
    cannot persist; free space, take a fresh backup, verify it.
 5. **Suspected secret leak:** rotate the credential at the provider,
@@ -120,7 +159,11 @@ and an off-machine copy are operator responsibilities not yet wired.
 
 ## Failure-test matrix
 
-Implemented in `tests/test_ops.py`: stale-feed halt (F-04), provider
+Implemented in `tests/test_ops.py` and `tests/test_durable_paper.py`
+(restart recovery + reconciliation gate, failed/unknown-origin
+reconciliation, corrupt/tampered/newer-schema fail-closed, atomic
+save rollback, mark-exit PnL persistence, API portfolio/reconcile/
+kill-switch): stale-feed halt (F-04), provider
 degraded→halted, unknown exposure (F-11), kill-switch separation
 (F-14), session-closed rejection, recovery-without-reconciliation
 blocked, alert/log redaction, backup/restore checksum + tamper

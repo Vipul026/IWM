@@ -6,12 +6,109 @@ export interface Health {
   mode: string;
 }
 
+export interface DurableState {
+  durable: boolean;
+  state_file: string;
+  schema_version: number;
+  restored_on_startup: boolean;
+  corrupt: boolean;
+  corrupt_detail: string | null;
+}
+
 export interface SystemState {
   system_state: string;
   kill_switch_engaged: boolean;
   live_enabled: boolean;
   open_positions: number;
   risk_policy_version: string;
+  failure_state?: string;
+  requires_reconciliation?: boolean;
+  durable_state?: DurableState;
+}
+
+export interface SessionStatus {
+  state: string;
+  as_of_ist: string;
+  entries_allowed: boolean;
+  square_off_warning: boolean;
+  reason: string;
+  next_transition_ist: string | null;
+}
+
+export interface ComponentHealth {
+  name: string;
+  status: string;
+  detail: string;
+}
+
+export interface SystemHealth {
+  status: string;
+  live_enabled: boolean;
+  components: ComponentHealth[];
+  session: SessionStatus;
+  failure_state: string;
+  requires_reconciliation: boolean;
+  kill_switch_engaged: boolean;
+  durable_state: DurableState;
+  alerts_external_configured: boolean;
+}
+
+export interface AlertItem {
+  alert_id: string;
+  severity: "INFO" | "WARNING" | "CRITICAL";
+  title: string;
+  message: string;
+  source: string;
+  external_delivery: string;
+  ts: string;
+}
+
+export interface AlertsResponse {
+  alerts: AlertItem[];
+  external_configured: boolean;
+  live_enabled: boolean;
+}
+
+export interface PaperPosition {
+  position_id: string;
+  symbol: string;
+  side: string;
+  quantity: number;
+  avg_entry_paise: number;
+  stop_loss_paise: number;
+  strategy_id: string;
+  mark_paise: number | null;
+  unrealised_pnl_paise: number | null;
+  risk_to_stop_paise: number | null;
+}
+
+export interface PaperOrder {
+  proposal_id: string;
+  symbol: string;
+  side: string;
+  quantity: number;
+  fill_price_paise: number;
+  costs_paise: number;
+  state: string;
+  ts: string;
+}
+
+export interface PaperPortfolio {
+  mode: string;
+  live_enabled: boolean;
+  cash_paise: number;
+  realised_pnl_paise: number;
+  unrealised_pnl_paise: number | null;
+  total_pnl_paise: number | null;
+  equity_paise: number | null;
+  open_positions: number;
+  positions: PaperPosition[];
+  orders: PaperOrder[];
+  kill_switch_engaged: boolean;
+  failure_state: string;
+  requires_reconciliation: boolean;
+  entries_allowed: boolean;
+  durable_state: DurableState;
 }
 
 export interface ProviderHealth {
@@ -77,6 +174,22 @@ export function fetchSystemState(signal: AbortSignal): Promise<SystemState> {
 
 export function fetchDataHealth(signal: AbortSignal): Promise<DataHealth> {
   return getJson<DataHealth>("/data/health", signal);
+}
+
+export function fetchSession(signal: AbortSignal): Promise<SessionStatus> {
+  return getJson<SessionStatus>("/system/session", signal);
+}
+
+export function fetchSystemHealth(signal: AbortSignal): Promise<SystemHealth> {
+  return getJson<SystemHealth>("/system/health", signal);
+}
+
+export function fetchAlerts(signal: AbortSignal): Promise<AlertsResponse> {
+  return getJson<AlertsResponse>("/alerts?limit=20", signal);
+}
+
+export function fetchPaperPortfolio(signal: AbortSignal): Promise<PaperPortfolio> {
+  return getJson<PaperPortfolio>("/paper/portfolio", signal);
 }
 
 export interface Candle {

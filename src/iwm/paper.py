@@ -1,4 +1,7 @@
-"""In-memory paper engine: isolated, no broker credentials, no network.
+"""Paper engine: isolated, no broker credentials, no network.
+
+State is durable when run through iwm.runtime (Phase 7); the engine
+itself stays storage-agnostic and snapshot/restore-able.
 
 Applies only Guardian-approved proposals. Fills include slippage and
 costs so paper rehearses live economics. Stop/trailing handled on mark
@@ -9,9 +12,10 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from iwm.config import Settings
-from iwm.domain import OrderProposal, Paise, Position, Quote, Side
+from iwm.domain import OrderProposal, Paise, Position, Quote, Side, utcnow
 from iwm.guardian import Guardian, GuardianDecision, GuardianState, PortfolioState
 from iwm.risk import aggregate_risk_paise, estimate_cost_per_unit_paise, update_trailing_stop
 
@@ -24,6 +28,8 @@ class PaperFill:
     quantity: int
     fill_price_paise: Paise
     costs_paise: Paise
+    state: str = "FILLED"  # paper orders execute immediately as fills
+    ts: datetime = field(default_factory=utcnow)
 
 
 @dataclass

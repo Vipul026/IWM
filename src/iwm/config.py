@@ -27,6 +27,8 @@ class Settings:
     environment: str = "paper"
     # Secrets/URLs come from environment only; no credential defaults.
     database_url: str = ""
+    # Durable paper state SQLite file (env IWM_STATE_PATH).
+    state_path: str = "data/paper-state.db"
     redis_url: str = "redis://localhost:6379/0"
     # Browser origins allowed to call the local API (comma-separated env).
     cors_origins: tuple[str, ...] = (
@@ -62,6 +64,7 @@ class Settings:
             margin_utilisation_cap=f("IWM_MARGIN_UTILISATION_CAP", base.margin_utilisation_cap),
             environment=os.environ.get("IWM_ENV", base.environment),
             database_url=os.environ.get("DATABASE_URL", base.database_url),
+            state_path=os.environ.get("IWM_STATE_PATH", "").strip() or base.state_path,
             redis_url=os.environ.get("REDIS_URL", base.redis_url),
             cors_origins=tuple(
                 origin.strip()

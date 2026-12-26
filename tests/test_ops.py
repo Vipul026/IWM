@@ -186,7 +186,8 @@ def test_api_ops_endpoints_and_session_gate(monkeypatch: pytest.MonkeyPatch) -> 
 
     health = client.get("/system/health").json()
     assert health["live_enabled"] is False
-    assert {c["name"] for c in health["components"]} == {"api", "data", "session", "failure"}
+    names = {c["name"] for c in health["components"]}
+    assert names == {"api", "data", "session", "failure", "paper_state"}
     assert health["status"] in {"degraded", "halted"}  # closed session / no provider
 
     rejected = client.post(

@@ -1,5 +1,14 @@
-import type { BacktestSummary, DataHealth, Opportunity, Regime, SystemState } from "../api";
-import { decisionClass, formatPaise, formatPct, formatR, formatScore } from "../lib/format";
+import type {
+  AlertsResponse,
+  BacktestSummary,
+  DataHealth,
+  Opportunity,
+  PaperPortfolio,
+  Regime,
+  SessionStatus,
+  SystemHealth,
+} from "../api";
+import { decisionClass, formatPaise, formatPct, formatR, formatScore, signedClass } from "../lib/format";
 import { Panel } from "./Panel";
 
 export function RegimePanel({ regime, badge }: { regime: Regime; badge?: string }) {
@@ -52,15 +61,175 @@ export function OpportunityPanel({ rows, badge }: { rows: Opportunity[]; badge?:
   );
 }
 
-export function PortfolioPanel({ state, badge }: { state: SystemState; badge?: string }) {
+export function PortfolioPanel({
+  portfolio,
+  badge,
+}: {
+  portfolio: PaperPortfolio;
+  badge?: string;
+}) {
+  const durable = portfolio.durable_state;
   return (
-    <Panel title="Paper Portfolio" badge={badge}>
+    <Panel title="Paper Portfolio (durable)" badge={badge} className="panel-wide">
       <dl className="kv">
-        <div><dt>Open positions</dt><dd className="num">{state.open_positions}</dd></div>
-        <div><dt>Mode</dt><dd>PAPER</dd></div>
-        <div><dt>Live execution</dt><dd className="neg">DISABLED</dd></div>
+        <div><dt>Cash</dt><dd className="num">{formatPaise(portfolio.cash_paise)}</dd></div>
+        <div><dt>Equity</dt><dd className="num">{formatPaise(portfolio.equity_paise)}</dd></div>
+        <div>
+          <dt>Realised PnL</dt>
+          <dd className={signedClass(portfolio.realised_pnl_paise)}>
+            {formatPaise(portfolio.realised_pnl_paise)}
+          </dd>
+        </div>
+        <div>
+          <dt>Unrealised PnL</dt>
+          <dd className={signedClass(portfolio.unrealised_pnl_paise)}>
+            {formatPaise(portfolio.unrealised_pnl_paise)}
+          </dd>
+        </div>
+        <div>
+          <dt>Total PnL</dt>
+          <dd className={signedClass(portfolio.total_pnl_paise)}>
+            {formatPaise(portfolio.total_pnl_paise)}
+          </dd>
+        </div>
+        <div><dt>Open positions</dt><dd className="num">{portfolio.open_positions}</dd></div>
+        <div><dt>Orders (fills)</dt><dd className="num">{portfolio.orders.length}</dd></div>
+        <div><dt>Entries allowed</dt><dd>{portfolio.entries_allowed ? "YES" : "NO"}</dd></div>
       </dl>
-      <p className="note">Positions appear here once paper proposals fill through the Guardian. Nothing here can place a live order.</p>
+      {portfolio.positions.length > 0 ? (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Symbol</th><th scope="col">Side</th><th scope="col">Qty</th>
+                <th scope="col">Avg entry</th><th scope="col">Stop</th><th scope="col">Mark</th>
+                <th scope="col">Unrealised</th><th scope="col">Strategy</th>
+              </tr>
+            </thead>
+            <tbody>
+              {portfolio.positions.map((pos) => (
+                <tr key={pos.position_id}>
+                  <td className="symbol">{pos.symbol}</td>
+                  <td>{pos.side}</td>
+                  <td className="num">{pos.quantity}</td>
+                  <td className="num">{formatPaise(pos.avg_entry_paise)}</td>
+                  <td className="num">{formatPaise(pos.stop_loss_paise)}</td>
+                  <td className="num">{formatPaise(pos.mark_paise)}</td>
+                  <td className={signedClass(pos.unrealised_pnl_paise)}>
+                    {formatPaise(pos.unrealised_pnl_paise)}
+                  </td>
+                  <td>{pos.strategy_id}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="note">No open paper positions. Fills through the Guardian appear here and survive restarts.</p>
+      )}
+      <p className="note">
+        Durable state: {durable.state_file} (schema v{durable.schema_version})
+        {durable.restored_on_startup ? ", restored on startup" : ""}
+        {durable.corrupt ? ` — CORRUPT: ${durable.corrupt_detail ?? "unknown"}` : ""}.
+        Missing marks show PnL as unknown (—), never zero. Live execution DISABLED.
+      </p>
+    </Panel>
+  );
+}
+
+export function OpsPanel({
+  session,
+  health,
+  badge,
+}: {
+  session: SessionStatus;
+  health: SystemHealth;
+  badge?: string;
+}) {
+  const durable = health.durable_state;
+  return (
+    <Panel title="Operations — Session & Failure" badge={badge}>
+      <div className="regime-name">{session.state.replaceAll("_", " ")}</div>
+      <dl className="kv">
+        <div><dt>Entries allowed</dt><dd>{session.entries_allowed ? "YES" : "NO"}</dd></div>
+        <div><dt>Square-off warning</dt><dd>{session.square_off_warning ? "YES" : "NO"}</dd></div>
+        <div><dt>Failure state</dt><dd>{health.failure_state.replaceAll("_", " ")}</dd></div>
+        <div>
+          <dt>Reconciliation</dt>
+          <dd className={health.requires_reconciliation ? "neg" : undefined}>
+            {health.requires_reconciliation ? "REQUIRED" : "not pending"}
+          </dd>
+        </div>
+        <div>
+          <dt>Kill switch</dt>
+          <dd className={health.kill_switch_engaged ? "neg" : "pos"}>
+            {health.kill_switch_engaged ? "ENGAGED" : "OFF"}
+          </dd>
+        </div>
+        <div><dt>Overall health</dt><dd>{health.status.toUpperCase()}</dd></div>
+        <div><dt>Next transition (IST)</dt><dd className="num">{session.next_transition_ist ?? "—"}</dd></div>
+        <div><dt>State schema</dt><dd className="num">v{durable.schema_version}</dd></div>
+      </dl>
+      <p className="note">{session.reason}. As of {session.as_of_ist}.</p>
+      {health.requires_reconciliation ? (
+        <p className="note neg">
+          Restart recovery: new entries stay blocked until reconciliation passes
+          (POST /system/reconcile). Nothing auto-liquidates.
+        </p>
+      ) : null}
+      {durable.corrupt ? (
+        <p className="note neg">Paper state CORRUPT — halted fail-closed. Restore from backup; the suspect file is preserved.</p>
+      ) : null}
+      <ul className="provider-list">
+        {health.components.map((component) => (
+          <li key={component.name}>
+            <span
+              className={`dot ${component.status === "ok" ? "dot-ok" : "dot-off"}`}
+              aria-hidden="true"
+            />
+            <span className="symbol">{component.name}</span>
+            <span className="muted">{component.status}</span>
+            <span className="muted detail">{component.detail}</span>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+const severityClass: Record<string, string> = {
+  INFO: "badge badge-skip",
+  WARNING: "badge badge-watch",
+  CRITICAL: "badge badge-live-off",
+};
+
+export function AlertsPanel({
+  alerts,
+  badge,
+}: {
+  alerts: AlertsResponse;
+  badge?: string;
+}) {
+  return (
+    <Panel title="Alerts" badge={badge}>
+      {alerts.alerts.length === 0 ? (
+        <p className="note">No alerts recorded. External (Telegram) delivery is {alerts.external_configured ? "configured" : "not configured"}.</p>
+      ) : (
+        <ul className="journal-list">
+          {alerts.alerts.map((alert) => (
+            <li key={alert.alert_id}>
+              <span className={severityClass[alert.severity] ?? "badge badge-skip"}>
+                {alert.severity}
+              </span>
+              <span className="symbol">{alert.title}</span>
+              <span className="muted">{alert.message}</span>
+              <span className="num muted">{alert.ts.slice(0, 19).replace("T", " ")}</span>
+              <span className="muted detail">{alert.source} · {alert.external_delivery}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="note">Alert text is secret-redacted before storage or delivery.</p>
     </Panel>
   );
 }

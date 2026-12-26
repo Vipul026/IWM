@@ -16,8 +16,12 @@ validation only, not market data or evidence of edge. When Upstox
 credentials/entitlements are configured, the same engines consume
 provider candles instead of `src/iwm/sample_data.py`. Phase 6 adds
 operations hardening: IST session manager, failure state machine,
-alerts, observability, and checksum-verified backup/restore — see
-[docs/OPERATIONS.md](docs/OPERATIONS.md). **Paper only** — no broker connection, no live trading, and
+alerts, observability, and checksum-verified backup/restore. Phase 7
+adds durable paper state (SQLite at `IWM_STATE_PATH`, default
+`data/paper-state.db`): positions/orders/PnL/kill-switch/failure
+state survive restarts, restart enters Recovery and blocks entries
+until reconciliation passes, and corrupt state halts fail-closed —
+see [docs/OPERATIONS.md](docs/OPERATIONS.md). **Paper only** — no broker connection, no live trading, and
 the live adapter is technically disabled in code.
 
 ## Prerequisites
@@ -161,6 +165,7 @@ Set these in `.env` (see `.env.example` for the full list):
 | `DATABASE_URL` | empty | set in `.env` only if using the database |
 | `REDIS_URL` | `redis://localhost:6379/0` | local Redis |
 | `POSTGRES_PASSWORD` | empty | required in `.env` for Docker infra |
+| `IWM_STATE_PATH` | `data/paper-state.db` | durable paper state SQLite file |
 
 Secrets rule: real values live only in your local `.env` or a secret
 store — never in code, commits, issues, or pull requests.

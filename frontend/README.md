@@ -54,10 +54,16 @@ npm run preview        # serve the production build locally
 
 ## Panels
 
-Market regime, paper portfolio, data health (provider status, never
+Market regime, operations (live session state, failure state,
+reconciliation-required and kill-switch status, component health),
+durable paper portfolio (live positions/orders/PnL from
+`GET /paper/portfolio`; missing marks show unknown PnL, never zero),
+alerts (live, secret-redacted), data health (provider status, never
 secrets), synthetic price chart (candlesticks + EMA9/21, symbol
 selector), opportunities (TRADE/WATCH/SKIP with score, confidence,
-expected R, reasons), backtest summary, and decision journal.
+expected R, reasons), backtest summary, and decision journal. Ops,
+portfolio, and alerts panels are live API data; only the research
+panels are SYNTHETIC, and DEMO appears only when the API is offline.
 
 ## Replacing synthetic data with Upstox later
 

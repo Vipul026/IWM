@@ -1,4 +1,14 @@
-import type { BacktestSummary, DataHealth, Opportunity, Regime, SystemState } from "../api";
+import type {
+  AlertsResponse,
+  BacktestSummary,
+  DataHealth,
+  Opportunity,
+  PaperPortfolio,
+  Regime,
+  SessionStatus,
+  SystemHealth,
+  SystemState,
+} from "../api";
 
 /** Clearly-labelled demo data, shown only when the local API is unreachable. */
 export const demoSystemState: SystemState = {
@@ -95,3 +105,62 @@ export interface JournalEntry {
 export const demoJournal: JournalEntry[] = [
   { time: "—", symbol: "—", decision: "SKIP", note: "No journal entries yet. Decisions and skipped opportunities will be recorded here." },
 ];
+
+export const demoSession: SessionStatus = {
+  state: "CLOSED",
+  as_of_ist: "—",
+  entries_allowed: false,
+  square_off_warning: false,
+  reason: "API offline — session unknown",
+  next_transition_ist: null,
+};
+
+const demoDurable = {
+  durable: true,
+  state_file: "paper-state.db",
+  schema_version: 1,
+  restored_on_startup: false,
+  corrupt: false,
+  corrupt_detail: null,
+};
+
+export const demoSystemHealth: SystemHealth = {
+  status: "degraded",
+  live_enabled: false,
+  components: [
+    { name: "api", status: "degraded", detail: "API offline (DEMO)" },
+    { name: "session", status: "degraded", detail: "unknown while offline" },
+    { name: "failure", status: "degraded", detail: "unknown while offline" },
+    { name: "paper_state", status: "degraded", detail: "unknown while offline" },
+  ],
+  session: demoSession,
+  failure_state: "UNKNOWN",
+  requires_reconciliation: false,
+  kill_switch_engaged: false,
+  durable_state: demoDurable,
+  alerts_external_configured: false,
+};
+
+export const demoAlerts: AlertsResponse = {
+  alerts: [],
+  external_configured: false,
+  live_enabled: false,
+};
+
+export const demoPortfolio: PaperPortfolio = {
+  mode: "paper",
+  live_enabled: false,
+  cash_paise: 50_000_000,
+  realised_pnl_paise: 0,
+  unrealised_pnl_paise: 0,
+  total_pnl_paise: 0,
+  equity_paise: 50_000_000,
+  open_positions: 0,
+  positions: [],
+  orders: [],
+  kill_switch_engaged: false,
+  failure_state: "NORMAL",
+  requires_reconciliation: false,
+  entries_allowed: false,
+  durable_state: demoDurable,
+};
