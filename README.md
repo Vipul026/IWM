@@ -6,9 +6,9 @@ cannot accidentally trade when it is not safe.
 
 **Status:** Design V2 approved and Phase 1 specification merged
 (27 Dec 2026). Foundation core, Phase 2 data layer, and Phase 3 intelligence
-layer (scanners, opportunity engine, backtester, journal) merged. Phase 2 data layer in progress: provider interfaces,
-replay/CSV, candle aggregation, data quality, indicators, regime
-classifier, and local store (see docs/DATA_LAYER.md). **Paper only** — no broker connection, no live trading, and
+layer (scanners, opportunity engine, backtester, journal) merged.
+Phase 4 terminal UI (React + TypeScript, dark institutional theme)
+added under `frontend/` — see [frontend/README.md](frontend/README.md). **Paper only** — no broker connection, no live trading, and
 the live adapter is technically disabled in code.
 
 ## Prerequisites
@@ -22,6 +22,7 @@ Install these before setup:
 | pip / venv | bundled with Python | isolated environment |
 | Docker + Compose | recent (optional) | local PostgreSQL/TimescaleDB + Redis |
 | Make | any (optional) | shortcut commands; every step also works manually |
+| Node.js + npm | 20+ (optional) | terminal UI in `frontend/` |
 
 Check your versions:
 
@@ -163,6 +164,7 @@ src/iwm/          backend package (domain, config, risk, guardian,
                   scanners, opportunity, strategy, backtest, journal)
 src/iwm/data/     Phase 2 data layer (providers, replay, candles,
                   quality, store, features, regime)
+frontend/         React + TypeScript terminal UI (paper only)
 tests/            pytest suite (risk/Guardian/paper/API)
 docs/             Design V2, Phase 1 spec, ADRs
 docker-compose.yml  local TimescaleDB + Redis (localhost only)
@@ -195,6 +197,7 @@ docker-compose.yml  local TimescaleDB + Redis (localhost only)
 - [Contributing & engineering standards](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [ADR 0002: stack & Phase 1 defaults](docs/adr/0002-stack-and-phase1-defaults.md)
+- [Terminal UI](frontend/README.md)
 - [Data layer](docs/DATA_LAYER.md)
 - [Opportunity engine & intelligence layer](docs/OPPORTUNITY_ENGINE.md)
 - [Data layer (Phase 2)](docs/DATA_LAYER.md)

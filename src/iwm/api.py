@@ -8,6 +8,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from iwm import __version__
@@ -25,6 +26,14 @@ from iwm.risk import estimate_cost_per_unit_paise, size_position
 settings = Settings.from_env()
 engine = PaperEngine(settings=settings)
 app = FastAPI(title="IWM$ (paper only)", version=__version__)
+# Local terminal UI only: explicit localhost origins from env, never wildcard.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(settings.cors_origins),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
 
 @app.get("/health")
