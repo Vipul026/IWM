@@ -1,6 +1,11 @@
+from datetime import UTC, datetime
+
+import pytest
 from fastapi.testclient import TestClient
 
+import iwm.api as api
 from iwm.api import app
+from iwm.session import SessionManager
 
 client = TestClient(app)
 
@@ -11,7 +16,12 @@ def test_health_and_state() -> None:
     assert state["live_enabled"] is False
 
 
-def test_paper_proposal_flow() -> None:
+def test_paper_proposal_flow(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Monday 2026-12-28 10:00 IST = 04:30 UTC: session OPEN.
+    open_clock = SessionManager(
+        holidays=set(), clock=lambda: datetime(2026, 12, 28, 4, 30, tzinfo=UTC)
+    )
+    monkeypatch.setattr(api, "session_manager", open_clock)
     r = client.post(
         "/paper/proposals",
         json={

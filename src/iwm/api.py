@@ -12,21 +12,38 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from iwm import __version__
+from iwm.alerts import AlertDispatcher, Severity
 from iwm.backtest import BacktestConfig, run_backtest
 from iwm.config import Settings
 from iwm.data.models import AggregatedCandle
 from iwm.data.provider import default_providers
 from iwm.data.regime import classify_regime
 from iwm.data.replay import ReplayProvider
-from iwm.domain import Instrument, OrderProposal, Quote, Side, utcnow
+from iwm.domain import Instrument, OrderProposal, Quote, Side, SystemState, utcnow
+from iwm.failure import FailureMachine
+from iwm.observability import (
+    ComponentHealth,
+    HealthStatus,
+    Metrics,
+    aggregate_health,
+    get_logger,
+    log_event,
+)
 from iwm.opportunity import PortfolioContext, evaluate_universe
 from iwm.paper import PaperEngine
 from iwm.research import run_synthetic_research
 from iwm.risk import estimate_cost_per_unit_paise, size_position
 from iwm.sample_data import DEFAULT_DAYS, DEFAULT_SEED, generate_sample_dataset
+from iwm.session import SessionManager, SessionState
 
 settings = Settings.from_env()
 engine = PaperEngine(settings=settings)
+# Phase 6 operations: session/failure gates, alerts, metrics (paper only).
+session_manager = SessionManager()
+failure_machine = FailureMachine()
+alert_dispatcher = AlertDispatcher()
+metrics = Metrics()
+logger = get_logger("iwm.api")
 app = FastAPI(title="IWM$ (paper only)", version=__version__)
 # Local terminal UI only: explicit localhost origins from env, never wildcard.
 app.add_middleware(
@@ -54,6 +71,67 @@ def system_state() -> dict[str, object]:
     }
 
 
+@app.get("/system/session")
+def system_session() -> dict[str, object]:
+    return session_manager.status().model_dump(mode="json")
+
+
+@app.get("/system/health")
+def system_health() -> dict[str, object]:
+    """Aggregated health: api/data/session/failure (no secrets)."""
+    session = session_manager.status()
+    providers = [provider.health() for provider in default_providers()]
+    any_configured = any(p.configured for p in providers)
+    failure_status = (
+        HealthStatus.OK
+        if failure_machine.state is SystemState.NORMAL
+        else HealthStatus.DEGRADED
+        if failure_machine.state is SystemState.DEGRADED
+        else HealthStatus.HALTED
+    )
+    health = aggregate_health(
+        [
+            ComponentHealth(name="api", status=HealthStatus.OK, detail=f"v{__version__} paper"),
+            ComponentHealth(
+                name="data",
+                status=HealthStatus.OK if any_configured else HealthStatus.DEGRADED,
+                detail="provider configured"
+                if any_configured
+                else "no live provider configured; replay/synthetic only",
+            ),
+            ComponentHealth(
+                name="session",
+                status=HealthStatus.OK
+                if session.state is SessionState.OPEN
+                else HealthStatus.DEGRADED,
+                detail=f"{session.state.value}: {session.reason}",
+            ),
+            ComponentHealth(
+                name="failure",
+                status=failure_status,
+                detail=failure_machine.state.value,
+            ),
+        ]
+    )
+    return {
+        **health.model_dump(mode="json"),
+        "session": session.model_dump(mode="json"),
+        "failure_state": failure_machine.state.value,
+        "kill_switch_engaged": engine.guardian_state.kill_switch_engaged,
+        "alerts_external_configured": alert_dispatcher.external_configured,
+        "metrics": metrics.snapshot(),
+    }
+
+
+@app.get("/alerts")
+def alerts(limit: int = Query(default=50, ge=1, le=500)) -> dict[str, object]:
+    return {
+        "alerts": [a.model_dump(mode="json") for a in alert_dispatcher.recent(limit)],
+        "external_configured": alert_dispatcher.external_configured,
+        "live_enabled": False,
+    }
+
+
 class PaperProposalRequest(BaseModel):
     symbol: str
     side: Side
@@ -71,6 +149,36 @@ class PaperProposalRequest(BaseModel):
 
 @app.post("/paper/proposals")
 def paper_proposal(req: PaperProposalRequest) -> dict[str, object]:
+    metrics.increment("paper_proposals_total")
+    session = session_manager.status()
+    failure_machine.sync_guardian(engine.guardian_state)
+    engine.guardian_state.session_open = session.entries_allowed
+    gate_reasons: list[str] = []
+    if not session.entries_allowed:
+        gate_reasons.append(f"SESSION_{session.state.value}: entries allowed only while OPEN")
+    if not failure_machine.entries_allowed:
+        gate_reasons.append(f"FAILURE_STATE_{failure_machine.state.value}")
+    if engine.guardian_state.kill_switch_engaged:
+        gate_reasons.append("KILL_SWITCH_ENGAGED")
+    if gate_reasons:
+        metrics.increment("paper_proposals_gate_rejected_total")
+        log_event(logger, 30, "paper proposal gate-rejected", reasons=gate_reasons)
+        if not failure_machine.entries_allowed:
+            alert_dispatcher.dispatch(
+                Severity.WARNING,
+                "Paper proposal blocked",
+                f"failure state {failure_machine.state.value}",
+                source="api",
+            )
+        return {
+            "decision": "REJECT",
+            "reasons": gate_reasons,
+            "quantity": 0,
+            "planned_loss_paise": None,
+            "fill": None,
+            "session_state": session.state.value,
+            "failure_state": failure_machine.state.value,
+        }
     instrument = Instrument(symbol=req.symbol, sector=req.sector)
     equity = engine.equity_paise({req.symbol: req.last_price_paise}) or settings.paper_capital_paise
     cost = estimate_cost_per_unit_paise(req.entry_paise, instrument.tick_size_paise)

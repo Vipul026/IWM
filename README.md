@@ -14,7 +14,10 @@ deterministic **synthetic** dataset (`GET /research/sample`,
 `POST /research/run`), clearly labelled SYNTHETIC — pipeline
 validation only, not market data or evidence of edge. When Upstox
 credentials/entitlements are configured, the same engines consume
-provider candles instead of `src/iwm/sample_data.py`. **Paper only** — no broker connection, no live trading, and
+provider candles instead of `src/iwm/sample_data.py`. Phase 6 adds
+operations hardening: IST session manager, failure state machine,
+alerts, observability, and checksum-verified backup/restore — see
+[docs/OPERATIONS.md](docs/OPERATIONS.md). **Paper only** — no broker connection, no live trading, and
 the live adapter is technically disabled in code.
 
 ## Prerequisites
@@ -167,7 +170,8 @@ store — never in code, commits, issues, or pull requests.
 ```text
 src/iwm/          backend package (domain, config, risk, guardian,
                   reconciliation, paper, execution, api, data/,
-                  scanners, opportunity, strategy, backtest, journal)
+                  scanners, opportunity, strategy, backtest, journal,
+                  session, failure, alerts, observability, backup)
 src/iwm/data/     Phase 2 data layer (providers, replay, candles,
                   quality, store, features, regime)
 frontend/         React + TypeScript terminal UI (paper only)
@@ -207,6 +211,7 @@ docker-compose.yml  local TimescaleDB + Redis (localhost only)
 - [Data layer](docs/DATA_LAYER.md)
 - [Opportunity engine & intelligence layer](docs/OPPORTUNITY_ENGINE.md)
 - [Data layer (Phase 2)](docs/DATA_LAYER.md)
+- [Operations runbook (Phase 6)](docs/OPERATIONS.md)
 
 ## Principles
 
