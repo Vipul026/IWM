@@ -7,7 +7,9 @@ cannot accidentally trade when it is not safe.
 **Status:** Design V2 approved and Phase 1 specification merged
 (27 Dec 2026). Foundation core merged: risk engine, fail-closed
 Execution Risk Guardian, reconciliation state machine, paper engine,
-and API. **Paper only** — no broker connection, no live trading, and
+and API. Phase 2 data layer in progress: provider interfaces,
+replay/CSV, candle aggregation, data quality, indicators, regime
+classifier, and local store (see docs/DATA_LAYER.md). **Paper only** — no broker connection, no live trading, and
 the live adapter is technically disabled in code.
 
 ## Prerequisites
@@ -159,6 +161,8 @@ store — never in code, commits, issues, or pull requests.
 ```text
 src/iwm/          backend package (domain, config, risk, guardian,
                   reconciliation, paper, execution, api)
+src/iwm/data/     Phase 2 data layer (providers, replay, candles,
+                  quality, store, features, regime)
 tests/            pytest suite (risk/Guardian/paper/API)
 docs/             Design V2, Phase 1 spec, ADRs
 docker-compose.yml  local TimescaleDB + Redis (localhost only)
@@ -191,6 +195,7 @@ docker-compose.yml  local TimescaleDB + Redis (localhost only)
 - [Contributing & engineering standards](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 - [ADR 0002: stack & Phase 1 defaults](docs/adr/0002-stack-and-phase1-defaults.md)
+- [Data layer (Phase 2)](docs/DATA_LAYER.md)
 
 ## Principles
 

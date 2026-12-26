@@ -12,6 +12,10 @@ from pydantic import BaseModel
 
 from iwm import __version__
 from iwm.config import Settings
+from iwm.data.models import AggregatedCandle
+from iwm.data.provider import default_providers
+from iwm.data.regime import classify_regime
+from iwm.data.replay import ReplayProvider
 from iwm.domain import Instrument, OrderProposal, Quote, Side, utcnow
 from iwm.paper import PaperEngine
 from iwm.risk import estimate_cost_per_unit_paise, size_position
@@ -102,4 +106,39 @@ def paper_proposal(req: PaperProposalRequest) -> dict[str, object]:
         "fill": fill.__dict__ if fill else None,
         "guardian_version": decision.guardian_version,
         "decision_hash": decision.decision_hash,
+    }
+
+
+@app.get("/data/health")
+def data_health() -> dict[str, object]:
+    """Provider configured status only — credential values never exposed."""
+    providers = [provider.health() for provider in default_providers()]
+    providers.append(ReplayProvider().health())
+    return {
+        "providers": [
+            {
+                "name": health.name,
+                "configured": health.configured,
+                "connected": health.connected,
+                "detail": health.detail,
+            }
+            for health in providers
+        ],
+        "live_enabled": False,
+    }
+
+
+class RegimeRequest(BaseModel):
+    candles: list[AggregatedCandle]
+
+
+@app.post("/data/regime")
+def data_regime(req: RegimeRequest) -> dict[str, object]:
+    result = classify_regime(req.candles)
+    return {
+        "regime": result.regime.value,
+        "confidence": result.confidence,
+        "probability": result.probability,
+        "reasons": result.reasons,
+        "feature_version": result.feature_version,
     }
