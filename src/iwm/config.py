@@ -25,6 +25,9 @@ class Settings:
     cost_model_version: str = "cost-model-v1"
     guardian_version: str = "guardian-v1"
     environment: str = "paper"
+    # Secrets/URLs come from environment only; no credential defaults.
+    database_url: str = ""
+    redis_url: str = "redis://localhost:6379/0"
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -43,5 +46,16 @@ class Settings:
             daily_loss_limit_pct=f("IWM_DAILY_LOSS_LIMIT_PCT", base.daily_loss_limit_pct),
             weekly_loss_limit_pct=f("IWM_WEEKLY_LOSS_LIMIT_PCT", base.weekly_loss_limit_pct),
             max_open_positions=i("IWM_MAX_OPEN_POSITIONS", base.max_open_positions),
+            aggregate_risk_cap_pct=f("IWM_AGGREGATE_RISK_CAP_PCT", base.aggregate_risk_cap_pct),
+            sector_cluster_cap_fraction=f(
+                "IWM_SECTOR_CLUSTER_CAP_FRACTION", base.sector_cluster_cap_fraction
+            ),
+            severe_scenario_threshold_pct=f(
+                "IWM_SEVERE_SCENARIO_THRESHOLD_PCT",
+                base.severe_scenario_threshold_pct,
+            ),
+            margin_utilisation_cap=f("IWM_MARGIN_UTILISATION_CAP", base.margin_utilisation_cap),
             environment=os.environ.get("IWM_ENV", base.environment),
+            database_url=os.environ.get("DATABASE_URL", base.database_url),
+            redis_url=os.environ.get("REDIS_URL", base.redis_url),
         )

@@ -2,10 +2,12 @@
 services:
   db:
     image: timescale/timescaledb:latest-pg16
+    # Secrets come from the local .env file only (never committed).
+    env_file:
+      - .env
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-iwm}
       POSTGRES_USER: ${POSTGRES_USER:-iwm}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
