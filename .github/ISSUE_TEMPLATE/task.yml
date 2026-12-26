@@ -1,0 +1,25 @@
+name: Feature / task
+description: Planned work item with acceptance criteria
+labels: [task]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What should exist when this is done, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Objective pass/fail checks and test evidence required.
+    validations:
+      required: true
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase / gate
+      options: [foundation, data, research, paper, supervised-live-gate, docs, ci]
+    validations:
+      required: true
